@@ -5,7 +5,7 @@ async function privateRequest(body) {
   const response = await fetch('/api/private', body ? {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
   } : {});
-  const data = await response.json();
+  const data = await response.json().catch(() => { throw Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (HTTP ' + response.status + ')'); });
   if (!response.ok) throw Error(data.error);
   return data;
 }

@@ -50,7 +50,7 @@ async function load() {
   const n = ++requestNumber;
   try {
     const response = await fetch('/api/dayflow?month='+month);
-    const result = await response.json();
+    const result = await response.json().catch(() => { throw Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (HTTP ' + response.status + ')'); });
     if (n!==requestNumber) return;
     if(!response.ok) throw Error(result.error);
     items=result.items;render();
@@ -86,7 +86,7 @@ form.onsubmit=async event=>{
   const data=Object.fromEntries(new FormData(form));
   try {
     const response=await fetch('/api/dayflow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,id:pendingId})});
-    const result=await response.json();
+    const result=await response.json().catch(() => { throw Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (HTTP ' + response.status + ')'); });
     if(!response.ok) throw Error(result.error);
     sessionStorage.removeItem('dayflow.draft');
     selected=data.date;month=selected.slice(0,7);editor.close();await load();

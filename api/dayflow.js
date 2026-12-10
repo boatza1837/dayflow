@@ -58,7 +58,7 @@ async function notify(sql, item, origin) {
   }
 }
 
-export default async function handler(request) {
+async function handler(request) {
   const url = new URL(request.url);
   const mode = url.searchParams.get('mode');
   if (request.method === 'GET' && mode === 'push') {
@@ -133,3 +133,5 @@ export default async function handler(request) {
     return reply({ error: 'เชื่อมต่อส่วนรวมไม่สำเร็จ กรุณาลองอีกครั้ง' }, 503);
   }
 }
+
+export default { fetch: handler };

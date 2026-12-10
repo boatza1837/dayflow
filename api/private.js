@@ -12,7 +12,7 @@ const respond = (data, status = 200, cookies = []) => {
   return Response.json(data, { status, headers });
 };
 
-export default async function handler(request) {
+async function handler(request) {
   if (!process.env.DATABASE_URL) return respond({ error: 'ยังไม่ได้ตั้งค่าฐานข้อมูล' }, 503);
   const sql = neon(process.env.DATABASE_URL);
   const cookies = Object.fromEntries((request.headers.get('cookie') || '').split(';').map(x => x.trim().split('=')));
@@ -69,3 +69,5 @@ export default async function handler(request) {
     return respond({ error: 'คำขอไม่ถูกต้อง' }, 400);
   } catch { return respond({ error: 'เปิดพื้นที่ส่วนตัวไม่สำเร็จ กรุณาลองใหม่' }, 503); }
 }
+
+export default { fetch: handler };
