@@ -55,7 +55,72 @@ const id=()=>crypto.randomUUID();
 function taskForm(existing){const t=existing||{title:'',course:'',due:currentDay+'T23:59',status:'todo',description:'',source:'manual',duration:''};showModal(existing?'แก้ไขงาน':'เพิ่มงานใหม่',`<form id="task-form" data-id="${existing?.id||''}"><label class="form-field">ชื่องาน<input name="title" maxlength="140" required value="${esc(t.title)}" placeholder="เช่น Lab 4: Lists & Dictionaries"></label><label class="form-field">วิชา / หมวดหมู่<input name="course" maxlength="60" required value="${esc(t.course)}" placeholder="เช่น CP · Python"></label><label class="form-field">กำหนดส่ง (เวลาไทย)<input name="due" type="datetime-local" required value="${esc(t.due)}"></label><div class="form-grid"><label class="form-field">สถานะ<select name="status">${[['todo','ยังไม่เริ่ม'],['doing','กำลังทำ'],['ready','ทำเสร็จ รอส่ง'],['submitted','ส่งแล้ว']].map(([v,l])=>`<option value="${v}" ${t.status===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="form-field">เวลาที่คาดว่าจะใช้<input name="duration" value="${esc(t.duration)}" maxlength="40" placeholder="เช่น 1 ชั่วโมง"></label></div><label class="form-field">รายละเอียด<textarea name="description" maxlength="5000" placeholder="สิ่งที่ต้องทำ หรือข้อมูลประกอบ">${esc(t.description)}</textarea></label><p>รายการนี้บันทึกใน Dayflow เท่านั้น ไม่ส่งงานไปยังเว็บเรียน</p><div class="modal-actions"><button type="button" class="btn btn-light" data-close>ยกเลิก</button><button type="submit" class="btn btn-primary">บันทึกงาน</button></div></form>`)}
 function taskDetail(taskId){const t=state.tasks.find(t=>t.id===taskId);if(!t)return;showModal(esc(t.title),`${deadline(t)}<div class="detail-label">รายวิชา</div><div class="detail-value">${esc(t.course)}</div><div class="detail-label">กำหนดส่ง</div><div class="detail-value">${dateLabel(t.due,true)} · ${t.due.slice(11)} น. (เวลาไทย)</div><div class="detail-label">แหล่งข้อมูล</div><div class="detail-value">${sources[t.source].name}${t.source!=='manual'?'':''}</div><div class="detail-label">รายละเอียด${t.duration?' · ใช้เวลาประมาณ '+esc(t.duration):''}</div><p class="detail-description">${esc(t.description)||'ยังไม่มีรายละเอียด'}</p><label class="form-field">สถานะใน Dayflow<select data-status="${t.id}">${[['todo','ยังไม่เริ่ม'],['doing','กำลังทำ'],['ready','ทำเสร็จแล้ว รอส่ง'],['submitted','ส่งแล้ว']].map(([v,l])=>`<option value="${v}" ${v===t.status?'selected':''}>${l}</option>`).join('')}</select></label><p>การเปลี่ยนสถานะไม่ใช่การส่งงานจริง และไม่เปลี่ยนข้อมูลในเว็บเรียน</p><div class="modal-actions"><button class="btn btn-danger" data-delete-task="${t.id}" aria-label="ลบงาน">${icon('trash')}</button><button class="btn btn-light" data-edit-task="${t.id}">แก้ไขงาน</button><button class="btn btn-primary" data-close>เรียบร้อย</button></div>`)}
 function noteForm(noteId){const n=state.notes.find(n=>n.id===noteId)||{title:'',body:'',tag:''};showModal(noteId?'โน้ตของฉัน':'จดอะไรไว้สักหน่อย',`<form id="note-form" data-id="${noteId||''}"><label class="form-field">หัวข้อ<input name="title" maxlength="140" required value="${esc(n.title)}" placeholder="เรื่องที่อยากจำ"></label><label class="form-field">หมวดหมู่ / วิชา<input name="tag" maxlength="60" value="${esc(n.tag)}" placeholder="เช่น ส่วนตัว หรือ CP · Python"></label><label class="form-field">เนื้อหา<textarea name="body" maxlength="15000" style="min-height:180px" placeholder="เขียนได้เต็มที่เลย...">${esc(n.body)}</textarea></label><div class="modal-actions">${noteId?`<button type="button" class="btn btn-danger" data-delete-note="${noteId}">ลบโน้ต</button>`:''}<button type="button" class="btn btn-light" data-close>ยกเลิก</button><button type="submit" class="btn btn-primary">บันทึกโน้ต</button></div></form>`)}
-function eventForm(){showModal('เพิ่มอีเวนต์',`<form id="event-form"><label class="form-field">ชื่ออีเวนต์<input name="title" maxlength="140" required placeholder="เช่น นัดทำงานกลุ่ม"></label><label class="form-field">วันที่<input name="date" type="date" required value="${selectedDate}"></label><div class="form-grid"><label class="form-field">เริ่ม (เวลาไทย)<input name="time" type="time" required value="09:00"></label><label class="form-field">สิ้นสุด<input name="end" type="time" required value="10:00"></label></div><label class="form-field">สถานที่<input name="place" maxlength="150" placeholder="เช่น หอสมุด มข."></label><label class="form-field">ประเภท<select name="kind"><option value="event">นัดหมาย / อีเวนต์</option><option value="exam">สอบ</option><option value="class">เรียน</option><option value="focus">เวลาโฟกัส</option></select></label><div class="modal-actions"><button type="button" class="btn btn-light" data-close>ยกเลิก</button><button type="submit" class="btn btn-primary">บันทึกอีเวนต์</button></div></form>`)}
+function eventForm(){showModal('เพิ่มอีเวนต์',`<form id="event-form"><label class="form-field">ชื่ออีเวนต์<input name="title" maxlength="140" required placeholder="เช่น นัดทำงานกลุ่ม"></label><label class="form-field">วันที่<input name="date" type="date" required value="${selectedDate}"></label><div class="form-grid"><label class="form-field">เริ่ม (เวลาไทย)<input name="time" type="time" required value="09:00"></label><label class="form-field">สิ้นสุด<input name="end" type="time" required value="10:00"></label></div><label class="form-field">สถานที่<input name="place" maxlength="150" placeholder="เช่น หอสมุด มข."></label><label class="form-field">ประเภท<select name="kind"><option value="event">นัดหมาย / อีเวนต์</option><option value="exam">สอบ</option><option value="class">เรียน</option><option value="focus">เวลาโฟกัส</option></select></label><label class="form-field">บันทึกไปที่<select name="destination"><option value="private">เฉพาะส่วนตัว</option><option value="public">ปฏิทินส่วนรวม (ทุกคนเห็น)</option></select></label><label class="form-field" id="event-public-course" hidden>วิชา / กลุ่ม<input name="course" maxlength="80" placeholder="เช่น CS ปี 1"></label><p id="event-save-error" role="alert"></p><div class="modal-actions"><button type="button" class="btn btn-light" data-close>ยกเลิก</button><button type="submit" class="btn btn-primary">บันทึกอีเวนต์</button></div></form>`);
+  const form = document.getElementById('event-form');
+  const destination = form.elements.destination;
+  const course = form.elements.course;
+  const button = form.querySelector('[type=submit]');
+  destination.addEventListener('change', () => {
+    const isPublic = destination.value === 'public';
+    document.getElementById('event-public-course').hidden = !isPublic;
+    course.required = isPublic;
+    button.textContent = isPublic ? 'เผยแพร่ลงส่วนรวม' : 'บันทึกอีเวนต์';
+  });
+  form.addEventListener('submit', saveEvent);
+}
+async function saveEvent(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const {destination, course, ...data} = Object.fromEntries(
+    [...new FormData(form)].map(([key,value]) => [key,value.trim()])
+  );
+  const error = form.querySelector('[role=alert]');
+  if (form.dataset.saving) return;
+  if (!data.title || data.end <= data.time || (destination === 'public' && !course)) {
+    error.textContent = 'กรอกชื่ออีเวนต์ วิชา / กลุ่ม (ถ้าเผยแพร่) และเวลาสิ้นสุดหลังเวลาเริ่ม';
+    return;
+  }
+  error.textContent = '';
+  form.dataset.saving = 'true';
+  const fields = [...form.elements];
+  fields.forEach(field => field.disabled = true);
+  form.dataset.eventId ||= id();
+  const record = {id:form.dataset.eventId,source:'manual',...data};
+  try {
+    if (destination === 'public') {
+      const response = await fetch('/api/dayflow', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          id:record.id, title:data.title, date:data.date, time:data.time, course,
+          kind:data.kind === 'exam' ? 'exam' : 'event',
+          details:[data.place,'สิ้นสุด '+data.end+' น.'].filter(Boolean).join(' · '),
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.id) throw Error(result?.error || 'เผยแพร่ไม่สำเร็จ กรุณาลองใหม่');
+      modal.close();
+      toast('เผยแพร่ลงปฏิทินส่วนรวมแล้ว');
+      return;
+    }
+    state.events.push(record);
+    try { await save(); }
+    catch (err) {
+      state.events = state.events.filter(item => item.id !== record.id);
+      throw err;
+    }
+    selectedDate = data.date;
+    year = Number(data.date.slice(0,4));
+    month = Number(data.date.slice(5,7))-1;
+    modal.close();
+    render();
+    toast('บันทึกลงตารางส่วนตัวแล้ว');
+  } catch (err) {
+    error.textContent = err.message || 'บันทึกไม่สำเร็จ กรุณาลองใหม่';
+  } finally {
+    delete form.dataset.saving;
+    fields.forEach(field => field.disabled = false);
+  }
+}
 function eventDetail(eventId){const e=state.events.find(e=>e.id===eventId);if(!e)return;showModal(esc(e.title),`<span class="pill ${e.kind==='exam'?'orange':'green'}">${e.kind==='exam'?'ตารางสอบ':'อีเวนต์'}</span><div class="detail-label">วันและเวลา</div><div class="detail-value">${dateLabel(e.date,true)}<br>${esc(e.time)} – ${esc(e.end)} น. (เวลาไทย)</div><div class="detail-label">สถานที่</div><div class="detail-value">${esc(e.place)||'ไม่ได้ระบุ'}</div><div class="detail-label">แหล่งข้อมูล</div><div class="detail-value">${sources[e.source].name}</div>${/^e[1-4]$/.test(e.id)?'<p>นี่เป็นข้อมูลตัวอย่าง วันที่ เวลา และห้องเรียนไม่ได้ดึงจาก REG KKU จริง</p>':''}<div class="modal-actions"><button class="btn btn-danger" data-delete-event="${e.id}">ลบอีเวนต์</button><button class="btn btn-primary" data-close>เรียบร้อย</button></div>`)}
 function sourceDetail(s){showModal(sources[s].name,`${sourceLogo(s)} <span class="pill gray">ยังไม่เชื่อมต่อ</span><p>${sources[s].description}</p><form id="source-form" data-source="${s}"><label class="form-field">URL ของเว็บ<input name="url" type="url" required value="${esc(state.sourceUrls[s]||'')}" placeholder="https://..."></label><p>บันทึกลิงก์ไว้เท่านั้น ยังไม่เข้าสู่ระบบหรืออ่านข้อมูลจากเว็บ และไม่ต้องกรอกรหัสผ่าน</p><div class="modal-actions"><button type="button" class="btn btn-light" data-close>ปิด</button><button type="submit" class="btn btn-primary">บันทึก URL</button></div></form>`)}
 function confirmDelete(kind,recordId){const labels={task:'งาน',note:'โน้ต',event:'อีเวนต์'};showModal('ลบ'+labels[kind]+'นี้?',`<p>รายการจะถูกลบจากต้นแบบในเบราว์เซอร์นี้ ไม่มีผลต่อข้อมูลในเว็บเรียน</p><div class="modal-actions"><button class="btn btn-light" data-close>ยกเลิก</button><button class="btn btn-danger" data-confirm-delete="${kind}" data-id="${recordId}">ยืนยันการลบ</button></div>`)}
@@ -66,7 +131,7 @@ document.querySelector('.brand').onclick=(e)=>{e.preventDefault();navigate('home
 document.getElementById('search').addEventListener('input',e=>{query=e.target.value.trim();page=query?'search':'home';render()});
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)&&!modal.open){e.preventDefault();document.getElementById('search').focus()}if(e.key==='Escape')closeMenu()});
 document.addEventListener('change',e=>{if(e.target.id==='source-filter'){sourceFilter=e.target.value;render()}if(e.target.dataset.status){state.tasks.find(t=>t.id===e.target.dataset.status).status=e.target.value;save();render();toast('บันทึกสถานะแล้ว')}if(e.target.dataset.setting){state.settings[e.target.dataset.setting]=e.target.checked;save();render()}});
-document.addEventListener('submit',e=>{const form=e.target;if(!['task-form','note-form','event-form','source-form'].includes(form.id))return;e.preventDefault();const data=Object.fromEntries(new FormData(form));for(const key of Object.keys(data))data[key]=data[key].trim();if(('title'in data&&!data.title)||(form.id==='task-form'&&!data.course)){toast('กรุณากรอกชื่อและวิชาให้ครบ');return}if(form.id==='task-form'){const existing=state.tasks.find(t=>t.id===form.dataset.id);if(existing)Object.assign(existing,data);else state.tasks.push({id:id(),source:'manual',...data})}else if(form.id==='note-form'){const existing=state.notes.find(n=>n.id===form.dataset.id);data.tag=data.tag||'ส่วนตัว';data.date='8 ธ.ค.';if(existing)Object.assign(existing,data);else state.notes.unshift({id:id(),...data})}else if(form.id==='event-form'){if(data.end<=data.time){toast('เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มในวันเดียวกัน');return}state.events.push({id:id(),source:'manual',...data});selectedDate=data.date;year=Number(data.date.slice(0,4));month=Number(data.date.slice(5,7))-1}else if(form.id==='source-form'){try{const u=new URL(data.url);if(!['http:','https:'].includes(u.protocol))throw Error();state.sourceUrls[form.dataset.source]=u.href}catch{toast('กรุณาใช้ URL ที่ขึ้นต้นด้วย https:// หรือ http://');return}}save();modal.close();render();toast(form.id==='source-form'?'บันทึก URL แล้ว · ยังไม่ได้เชื่อมต่อจริง':'บันทึกเรียบร้อยแล้ว')});
+document.addEventListener('submit',e=>{const form=e.target;if(!['task-form','note-form','source-form'].includes(form.id))return;e.preventDefault();const data=Object.fromEntries(new FormData(form));for(const key of Object.keys(data))data[key]=data[key].trim();if(('title'in data&&!data.title)||(form.id==='task-form'&&!data.course)){toast('กรุณากรอกชื่อและวิชาให้ครบ');return}if(form.id==='task-form'){const existing=state.tasks.find(t=>t.id===form.dataset.id);if(existing)Object.assign(existing,data);else state.tasks.push({id:id(),source:'manual',...data})}else if(form.id==='note-form'){const existing=state.notes.find(n=>n.id===form.dataset.id);data.tag=data.tag||'ส่วนตัว';data.date='8 ธ.ค.';if(existing)Object.assign(existing,data);else state.notes.unshift({id:id(),...data})}else if(form.id==='source-form'){try{const u=new URL(data.url);if(!['http:','https:'].includes(u.protocol))throw Error();state.sourceUrls[form.dataset.source]=u.href}catch{toast('กรุณาใช้ URL ที่ขึ้นต้นด้วย https:// หรือ http://');return}}save();modal.close();render();toast(form.id==='source-form'?'บันทึก URL แล้ว · ยังไม่ได้เชื่อมต่อจริง':'บันทึกเรียบร้อยแล้ว')});
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
 render();
 
