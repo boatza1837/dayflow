@@ -5,16 +5,23 @@ const esc=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 const now=new Date();
 const sources={prof:{name:'เว็บอาจารย์',mark:'&lt;/&gt;',description:'รวมงานจากเว็บที่อาจารย์ใช้สอน ไม่พลาดแม้เรียนคนละระบบ'},classroom:{name:'Google Classroom',mark:'▣',description:'งาน มอบหมาย และกำหนดส่ง จากทุกห้องเรียนของคุณ'},reg:{name:'REG KKU',mark:'K',description:'ตารางสอบ วันสำคัญ และข้อมูลรายวิชาจากมหาวิทยาลัย'},manual:{name:'เพิ่มเอง',mark:'+'}};
 const seed={tasks:[],notes:[],events:[],settings:{morning:true,deadlines:true,changes:true},read:false,sourceUrls:{}};
-let state;try{state=JSON.parse(localStorage.getItem('dayflow.v1'))||structuredClone(seed)}catch{state=structuredClone(seed)}
-// Remove only the original demo records; keep every user-created record.
-const demoIds={tasks:new Set(['t1','t2','t3','t4','t5','t6','t7']),notes:new Set(['n1','n2']),events:new Set(['e1','e2','e3','e4'])};
-for(const key of Object.keys(demoIds))state[key]=(Array.isArray(state[key])?state[key]:[]).filter(item=>!demoIds[key].has(item.id));
-try{localStorage.setItem('dayflow.v1',JSON.stringify(state))}catch{}
+let state=window.dayflowPrivate.data||structuredClone(seed);
+state={...structuredClone(seed),...state};
 const bangkokDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const currentDay=bangkokDay();
 let page='home',filter='pending',sourceFilter='all',query='',month=Number(currentDay.slice(5,7))-1,year=Number(currentDay.slice(0,4)),selectedDate=currentDay,weekDate=currentDay;
 const app=document.getElementById('app'),modal=document.getElementById('modal');
-function save(){try{localStorage.setItem('dayflow.v1',JSON.stringify(state))}catch{toast('พื้นที่เก็บข้อมูลเต็ม การเปลี่ยนแปลงจะอยู่เฉพาะครั้งนี้')}}
+let saves=Promise.resolve();
+function save(){
+  const snapshot=structuredClone(state);
+  saves=saves.catch(()=>{}).then(()=>window.dayflowPrivate.request({action:'save',data:snapshot}));
+  saves.catch(error=>toast('ยังไม่ได้บันทึก: '+error.message));
+  return saves;
+}
+document.getElementById('lock-private').onclick=async ()=>{
+  try{await saves;await window.dayflowPrivate.request({action:'lock'});location.href='/'}
+  catch(error){toast(error.message)}
+};
 function toast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),3200)}
 function sourceLogo(s){return `<span class="source-logo ${s}">${sources[s].mark}</span>`}
 function dueDate(t){return new Date(t.due+':00+07:00')}
@@ -29,7 +36,7 @@ function taskRow(t){return `<div class="task-row ${t.status==='submitted'?'compl
 function filteredTasks(){return state.tasks.filter(t=>sourceFilter==='all'||t.source===sourceFilter).filter(t=>filter==='all'||filter==='pending'&&t.status!=='submitted'||filter==='today'&&today(t)||filter==='overdue'&&overdue(t)||filter==='submitted'&&t.status==='submitted').sort((a,b)=>dueDate(a)-dueDate(b))}
 function tabs(){return `<div class="tabs">${[['pending','ยังไม่ส่ง'],['today','ส่งวันนี้'],['overdue','เลยกำหนด'],['submitted','ส่งแล้ว']].map(([v,l])=>`<button class="tab ${filter===v?'active':''}" data-filter="${v}">${l}</button>`).join('')}</div>`}
 function noteCard(n){return `<button class="note-card" data-note="${n.id}"><div class="note-top"><span>${icon('note')} &nbsp;${esc(n.tag)}</span>${icon('pin')}</div><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></button>`}
-function demoStrip(){return `<div class="demo-strip">${icon('info')}<span>ยังไม่ได้เชื่อมต่อเว็บเรียน ข้อมูลที่เพิ่มเองเก็บในเบราว์เซอร์นี้</span></div>`}
+function demoStrip(){return `<div class="demo-strip">${icon('info')}<span>ยังไม่ได้เชื่อมต่อเว็บเรียน งานและโน้ตในหน้านี้อยู่ในพื้นที่ส่วนตัว</span></div>`}
 function timeline(events){return events.length?events.map(e=>`<button class="timeline-item" data-event="${e.id}" style="width:100%;text-align:left"><span class="timeline-time">${esc(e.time)}</span><div class="timeline-detail"><strong>${esc(e.title)}</strong><small>${esc(e.place)}</small></div></button>`).join(''):'<div class="empty">วันนี้ยังไม่มีอีเวนต์</div>'}
 function nextExam(){return state.events.filter(e=>e.kind==='exam'&&e.date>=currentDay).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]}
 function daysUntil(e){return Math.round((new Date(e.date+'T00:00:00+07:00')-new Date(currentDay+'T00:00:00+07:00'))/86400000)}
@@ -39,7 +46,7 @@ function renderTasks(){return `${heading('งานทั้งหมด','ท�
 function renderNotes(){return `${heading('โน้ตของฉัน','เก็บไอเดีย สรุปบทเรียน และเรื่องเล็ก ๆ ที่ไม่อยากลืม','note')}<div class="all-notes">${state.notes.map(noteCard).join('')||'<div class="empty">เริ่มจดโน้ตแรกของคุณได้เลย</div>'}</div>`}
 function renderCalendar(){const days=new Date(year,month+1,0).getDate(),start=(new Date(year,month,1).getDay()+6)%7;let cells=Array(start).fill('<div class="calendar-cell blank"></div>');for(let i=1;i<=days;i++){const d=`${year}-${String(month+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`,ev=state.events.filter(e=>e.date===d),ts=state.tasks.filter(t=>t.due.startsWith(d));cells.push(`<button class="calendar-cell ${d===currentDay?'today':''} ${d===selectedDate?'selected':''}" data-date="${d}" aria-label="${dateLabel(d)} ${ts.length} งาน ${ev.length} อีเวนต์"><span class="date">${i}</span>${ev.slice(0,2).map(e=>`<span class="calendar-chip ${e.kind==='exam'?'exam':''}">${esc(e.title)}</span>`).join('')}${ts.length?`<span class="calendar-chip">${ts.length} งานกำหนดส่ง</span>`:''}</button>`)}while(cells.length%7)cells.push('<div class="calendar-cell blank"></div>');const ev=state.events.filter(e=>e.date===selectedDate),ts=state.tasks.filter(t=>t.due.startsWith(selectedDate));return `${heading('ปฏิทิน & ตารางสอบ','เห็นภาพล่วงหน้า จะได้มีเวลาเตรียมตัว','event')}<div class="section-heading calendar-heading"><div class="calendar-toolbar"><button class="icon-btn" data-month="-1" aria-label="เดือนก่อน">${icon('left')}</button><strong>${new Date(year,month,1).toLocaleDateString('th-TH',{month:'long',year:'numeric'})}</strong><button class="icon-btn" data-month="1" aria-label="เดือนถัดไป">${icon('right')}</button><button class="btn btn-light" data-cal-today>วันนี้</button></div></div><section class="panel"><div class="calendar-grid">${['จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์','อาทิตย์'].map(x=>`<div class="calendar-dayname">${x}</div>`).join('')}${cells.join('')}</div></section><section class="calendar-detail"><div class="section-heading"><h2>${dateLabel(selectedDate,true)}</h2><button class="text-btn" data-add="event">+ เพิ่มอีเวนต์วันนี้</button></div><div class="panel">${ts.map(taskRow).join('')}${ev.length?`<div style="padding:20px">${timeline(ev)}</div>`:''}${!ts.length&&!ev.length?'<div class="empty">วันนี้ว่างอยู่ ยังไม่มีงานหรืออีเวนต์</div>':''}</div></section>${demoStrip()}`}
 function renderSources(){return `${heading('แหล่งข้อมูล','เรียนหลายเว็บ แต่ตามงานได้จากที่เดียว',false)}<div class="info-banner">${icon('info')}<span>หน้านี้แสดงตัวอย่างการรวมข้อมูล ยังไม่มีการเข้าสู่ระบบหรือดึงข้อมูลจริง คุณสามารถบันทึก URL ของเว็บไว้เตรียมเชื่อมต่อภายหลังได้</span></div><div class="source-grid">${['classroom','prof','reg'].map(s=>`<section class="source-card">${sourceLogo(s)}<h2>${sources[s].name}</h2><span class="pill gray">ยังไม่เชื่อมต่อ</span><p>${sources[s].description}</p><div class="small-label">${s==='reg'?state.events.filter(e=>e.source===s).length+' อีเวนต์':state.tasks.filter(t=>t.source===s).length+' งาน'}</div><button class="btn btn-light" data-source="${s}">${state.sourceUrls[s]?'ดูการตั้งค่า':'ตั้งค่าแหล่งข้อมูล'}</button></section>`).join('')}</div>`}
-function renderNotifications(){const alerts=[];if(state.settings.deadlines){state.tasks.filter(overdue).forEach(t=>alerts.push({title:'มีงานเลยกำหนดที่ยังไม่ส่ง',body:t.title+' · กำหนดส่ง '+dateLabel(t.due),id:t.id,icon:'alert'}));state.tasks.filter(today).forEach(t=>alerts.push({title:'อย่าลืมส่งงานวันนี้',body:t.title+' · ก่อน '+t.due.slice(11)+' น.',id:t.id,icon:'clock'}))}const exam=nextExam();if(state.settings.morning&&exam)alerts.push({title:exam.title+' อีก '+daysUntil(exam)+' วัน',body:dateLabel(exam.date)+' เวลา '+exam.time+' น. · เริ่มแบ่งเวลาอ่านได้แล้ว',event:exam.id,icon:'book'});return `${heading('การแจ้งเตือน','สิ่งสำคัญที่ควรรู้ ก่อนจะกลายเป็นเรื่องด่วน',false)}<div class="info-banner">${icon('info')}<span>ตัวอย่างการเตือนภายในแอป ยังไม่ส่ง Push, LINE หรือแจ้งเตือนเมื่อปิดเว็บ การตั้งค่าด้านล่างมีผลกับตัวอย่างในหน้านี้</span></div><div class="section-heading"><h2>อัปเดตสำหรับคุณ</h2><button class="text-btn" id="read-all">${state.read?'อ่านทั้งหมดแล้ว':'ทำเครื่องหมายว่าอ่านแล้ว'}</button></div><section class="panel">${alerts.map(a=>`<button class="notice-row" style="text-align:left;width:100%" ${a.id?`data-task="${a.id}"`:`data-event="${a.event}"`}><div class="notice-icon">${icon(a.icon)}</div><div><strong>${a.title}</strong><p>${esc(a.body)}</p><small>แจ้งเตือนในแอป</small></div></button>`).join('')||'<div class="empty">ไม่มีการแจ้งเตือนตามการตั้งค่าปัจจุบัน</div>'}</section><section class="panel settings-box"><div class="section-heading"><h2>เลือกสิ่งที่อยากให้เตือน</h2><span class="pill gray">ตัวอย่าง</span></div>${[['morning','สรุปภาพรวมและสอบที่กำลังจะถึง','แสดงสอบครั้งถัดไปในรายการแจ้งเตือน'],['deadlines','งานใกล้ส่งและงานค้าง','แสดงงานส่งวันนี้และงานที่เลยกำหนด']].map(([k,t,d])=>`<label class="setting-row"><div><strong>${t}</strong><p>${d}</p></div><input type="checkbox" class="switch" data-setting="${k}" ${state.settings[k]?'checked':''} aria-label="${t}"></label>`).join('')}</section>`}
+function renderNotifications(){const alerts=[];if(state.settings.deadlines){state.tasks.filter(overdue).forEach(t=>alerts.push({title:'มีงานเลยกำหนดที่ยังไม่ส่ง',body:t.title+' · กำหนดส่ง '+dateLabel(t.due),id:t.id,icon:'alert'}));state.tasks.filter(today).forEach(t=>alerts.push({title:'อย่าลืมส่งงานวันนี้',body:t.title+' · ก่อน '+t.due.slice(11)+' น.',id:t.id,icon:'clock'}))}const exam=nextExam();if(state.settings.morning&&exam)alerts.push({title:exam.title+' อีก '+daysUntil(exam)+' วัน',body:dateLabel(exam.date)+' เวลา '+exam.time+' น. · เริ่มแบ่งเวลาอ่านได้แล้ว',event:exam.id,icon:'book'});return `${heading('การแจ้งเตือน','สิ่งสำคัญที่ควรรู้ ก่อนจะกลายเป็นเรื่องด่วน',false)}<div class="info-banner">${icon('info')}<span>ตัวอย่างการเตือนภายในแอป ยังไม่ส่ง Push, LINE หรือแจ้งเตือนเมื่อปิดเว็บ การตั้งค่าด้านล่างมีผลกับตัวอย่างในหน้านี้</span></div><div class="section-heading"><h2>อัปเดตสำหรับคุณ</h2><button class="text-btn" id="read-all">${state.read?'อ่านทั้งหมดแล้ว':'ทำเครื่องหมายว่าอ่านแล้ว'}</button></div><section class="panel">${alerts.map(a=>`<button class="notice-row" style="text-align:left;width:100%" ${a.id?`data-task="${a.id}"`:`data-event="${a.event}"`}><div class="notice-icon">${icon(a.icon)}</div><div><strong>${esc(a.title)}</strong><p>${esc(a.body)}</p><small>แจ้งเตือนในแอป</small></div></button>`).join('')||'<div class="empty">ไม่มีการแจ้งเตือนตามการตั้งค่าปัจจุบัน</div>'}</section><section class="panel settings-box"><div class="section-heading"><h2>เลือกสิ่งที่อยากให้เตือน</h2><span class="pill gray">ตัวอย่าง</span></div>${[['morning','สรุปภาพรวมและสอบที่กำลังจะถึง','แสดงสอบครั้งถัดไปในรายการแจ้งเตือน'],['deadlines','งานใกล้ส่งและงานค้าง','แสดงงานส่งวันนี้และงานที่เลยกำหนด']].map(([k,t,d])=>`<label class="setting-row"><div><strong>${t}</strong><p>${d}</p></div><input type="checkbox" class="switch" data-setting="${k}" ${state.settings[k]?'checked':''} aria-label="${t}"></label>`).join('')}</section>`}
 function renderSearch(){const q=query.toLowerCase(),tasks=state.tasks.filter(t=>(t.title+t.course+t.description).toLowerCase().includes(q)),notes=state.notes.filter(n=>(n.title+n.body+n.tag).toLowerCase().includes(q)),events=state.events.filter(e=>(e.title+e.place).toLowerCase().includes(q));return `${heading('ผลการค้นหา','ค้นหาข้ามงาน โน้ต และตารางของคุณ',false)}<p class="search-summary">พบ ${tasks.length+notes.length+events.length} รายการสำหรับ “${esc(query)}”</p><div class="search-results">${tasks.length?`<h3>งาน</h3><section class="panel">${tasks.map(taskRow).join('')}</section>`:''}${notes.length?`<h3>โน้ต</h3><div class="all-notes">${notes.map(noteCard).join('')}</div>`:''}${events.length?`<h3>อีเวนต์</h3><section class="panel" style="padding:20px">${timeline(events)}</section>`:''}${!tasks.length&&!notes.length&&!events.length?'<div class="empty">ไม่พบรายการ ลองค้นหาด้วยชื่อวิชาหรือคำอื่น</div>':''}</div>`}
 function render(){renderNav();app.innerHTML=({home:renderHome,tasks:renderTasks,notes:renderNotes,calendar:renderCalendar,sources:renderSources,notifications:renderNotifications,search:renderSearch}[page]||renderHome)()}
 function navigate(p){page=p;if(p!=='search'){query='';document.getElementById('search').value=''}closeMenu();render();window.scrollTo({top:0,behavior:'instant'})}
@@ -62,3 +69,39 @@ document.addEventListener('change',e=>{if(e.target.id==='source-filter'){sourceF
 document.addEventListener('submit',e=>{const form=e.target;if(!['task-form','note-form','event-form','source-form'].includes(form.id))return;e.preventDefault();const data=Object.fromEntries(new FormData(form));for(const key of Object.keys(data))data[key]=data[key].trim();if(('title'in data&&!data.title)||(form.id==='task-form'&&!data.course)){toast('กรุณากรอกชื่อและวิชาให้ครบ');return}if(form.id==='task-form'){const existing=state.tasks.find(t=>t.id===form.dataset.id);if(existing)Object.assign(existing,data);else state.tasks.push({id:id(),source:'manual',...data})}else if(form.id==='note-form'){const existing=state.notes.find(n=>n.id===form.dataset.id);data.tag=data.tag||'ส่วนตัว';data.date='8 ธ.ค.';if(existing)Object.assign(existing,data);else state.notes.unshift({id:id(),...data})}else if(form.id==='event-form'){if(data.end<=data.time){toast('เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มในวันเดียวกัน');return}state.events.push({id:id(),source:'manual',...data});selectedDate=data.date;year=Number(data.date.slice(0,4));month=Number(data.date.slice(5,7))-1}else if(form.id==='source-form'){try{const u=new URL(data.url);if(!['http:','https:'].includes(u.protocol))throw Error();state.sourceUrls[form.dataset.source]=u.href}catch{toast('กรุณาใช้ URL ที่ขึ้นต้นด้วย https:// หรือ http://');return}}save();modal.close();render();toast(form.id==='source-form'?'บันทึก URL แล้ว · ยังไม่ได้เชื่อมต่อจริง':'บันทึกเรียบร้อยแล้ว')});
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
 render();
+
+const originalTaskDetail=taskDetail, originalEventDetail=eventDetail;
+function shareButton(draft){
+  const button=document.createElement('button');
+  button.className='btn btn-light';
+  button.textContent='แชร์รายการนี้ขึ้นส่วนรวม';
+  button.onclick=()=>{sessionStorage.setItem('dayflow.draft',JSON.stringify(draft));location.href='/'};
+  document.querySelector('#modal .modal-body').append(button);
+}
+taskDetail=function(id){
+  originalTaskDetail(id);
+  const t=state.tasks.find(item=>item.id===id);
+  if(t)shareButton({title:t.title,course:t.course,date:t.due.slice(0,10),time:t.due.slice(11,16),details:t.description,kind:'task'});
+};
+eventDetail=function(id){
+  originalEventDetail(id);
+  const e=state.events.find(item=>item.id===id);
+  if(e)shareButton({title:e.title,course:e.course||'',date:e.date,time:e.time,details:e.place||'',kind:e.kind==='exam'?'exam':'event'});
+};
+async function importShared(){
+  const raw=sessionStorage.getItem('dayflow.import');
+  if(!raw)return;
+  try{
+    const item=JSON.parse(raw);
+    if(![...state.tasks,...state.events].some(record=>record.sharedId===item.id)){
+      const base={id:crypto.randomUUID(),title:item.title,course:item.course,source:'manual',sharedId:item.id};
+      if(item.kind==='task')state.tasks.push({...base,due:item.date+'T'+item.time,status:'todo',description:item.details,duration:''});
+      else state.events.push({...base,date:item.date,time:item.time,end:item.time,kind:item.kind,place:item.details});
+    }
+    await save();
+    sessionStorage.removeItem('dayflow.import');
+    selectedDate=item.date;year=Number(item.date.slice(0,4));month=Number(item.date.slice(5,7))-1;
+    navigate('calendar');toast('เพิ่มเข้าตารางส่วนตัวแล้ว');
+  }catch(error){toast('นำเข้าไม่สำเร็จ: '+error.message)}
+}
+importShared();

@@ -1,0 +1,71 @@
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
+import { neon } from '@neondatabase/serverless';
+import { authenticator } from 'otplib';
+import QRCode from 'qrcode';
+
+const hash = value => createHash('sha256').update(value).digest('hex');
+const cookie = (key, value, age) =>
+  key + '=' + value + '; Path=/; HttpOnly; SameSite=Strict; Secure; Max-Age=' + age;
+const respond = (data, status = 200, cookies = []) => {
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  for (const value of cookies) headers.append('Set-Cookie', value);
+  return Response.json(data, { status, headers });
+};
+
+export default async function handler(request) {
+  if (!process.env.DATABASE_URL) return respond({ error: 'ยังไม่ได้ตั้งค่าฐานข้อมูล' }, 503);
+  const sql = neon(process.env.DATABASE_URL);
+  const cookies = Object.fromEntries((request.headers.get('cookie') || '').split(';').map(x => x.trim().split('=')));
+  const id = /^[\da-f-]{36}$/i.test(cookies.df_space || '') ? cookies.df_space : null;
+  const token = /^[\da-f]{64}$/i.test(cookies.df_session || '') ? hash(cookies.df_session) : '';
+  try {
+    const [account] = id ? await sql`SELECT confirmed, session_hash, session_until, data FROM dayflow_private WHERE id=${id}` : [];
+    const signedIn = Boolean(account?.session_hash && token === account.session_hash && new Date(account.session_until) > new Date());
+    if (request.method === 'GET') return respond({ enrolled: Boolean(account?.confirmed), signedIn, ...(signedIn ? { data:account.data } : {}) });
+    if (request.method !== 'POST' || request.headers.get('origin') !== new URL(request.url).origin ||
+        !request.headers.get('content-type')?.startsWith('application/json')) return respond({ error: 'คำขอไม่ถูกต้อง' }, 403);
+    const raw = await request.text();
+    if (Buffer.byteLength(raw) > 250000) return respond({ error: 'ข้อมูลเกินขนาดที่บันทึกได้' }, 413);
+    let body;
+    try { body = JSON.parse(raw); } catch { return respond({ error: 'ข้อมูลไม่ถูกต้อง' }, 400); }
+
+    if (body?.action === 'enroll' && !account?.confirmed) {
+      const space = id || randomUUID();
+      const secret = authenticator.generateSecret(20);
+      const qr = await QRCode.toDataURL(authenticator.keyuri('Dayflow ' + space.slice(0,8), 'Dayflow', secret));
+      const rows = await sql`INSERT INTO dayflow_private(id,secret) VALUES (${space},${secret})
+        ON CONFLICT(id) DO UPDATE SET secret=excluded.secret WHERE NOT dayflow_private.confirmed RETURNING id`;
+      if (!rows.length) return respond({error:'พื้นที่นี้ตั้งค่าแล้ว กรุณาโหลดหน้าใหม่'},409);
+      return respond({ qr, secret }, 200, [cookie('df_space', space, 31536000)]);
+    }
+    if (body?.action === 'verify' && account && typeof body.code === 'string' && /^\d{6}$/.test(body.code)) {
+      const [attempt] = await sql`UPDATE dayflow_private SET
+        attempts=CASE WHEN window_start < now()-interval '5 minutes' THEN 1 ELSE attempts+1 END,
+        window_start=CASE WHEN window_start < now()-interval '5 minutes' THEN now() ELSE window_start END
+        WHERE id=${id} AND (attempts<5 OR window_start<now()-interval '5 minutes') RETURNING secret`;
+      if (!attempt) return respond({ error: 'ลองหลายครั้ง กรุณารอ 5 นาที' }, 429);
+      const epoch = Date.now();
+      const verifier = authenticator.clone({window: 1, epoch});
+      const delta = verifier.checkDelta(body.code, attempt.secret);
+      if (delta === null) return respond({ error: 'รหัสไม่ถูกต้องหรือหมดอายุ' }, 401);
+      const step = Math.floor(epoch / 30000) + delta;
+      const session = randomBytes(32).toString('hex');
+      const rows = await sql`UPDATE dayflow_private SET confirmed=true, attempts=0,
+        last_step=${step}, session_hash=${hash(session)}, session_until=now()+interval '8 hours'
+        WHERE id=${id} AND secret=${attempt.secret} AND last_step<${step} RETURNING id`;
+      if (!rows.length) return respond({error:'รหัสถูกใช้แล้ว กรุณารอรหัสถัดไป'},401);
+      return respond({ ok: true }, 200, [cookie('df_session',session,28800)]);
+    }
+    if (!signedIn) return respond({ error: 'กรุณายืนยันรหัสอีกครั้ง' }, 401);
+    if (body?.action === 'lock') {
+      await sql`UPDATE dayflow_private SET session_hash=NULL,session_until=NULL WHERE id=${id} AND session_hash=${token}`;
+      return respond({ok:true},200,[cookie('df_session','',0)]);
+    }
+    if (body?.action === 'save' && body.data && ['tasks','events','notes'].every(key=>Array.isArray(body.data[key]))) {
+      const rows = await sql`UPDATE dayflow_private SET data=${JSON.stringify(body.data)}::jsonb
+        WHERE id=${id} AND session_hash=${token} AND session_until>now() RETURNING id`;
+      return rows.length ? respond({ ok:true }) : respond({error:'กรุณายืนยันรหัสอีกครั้ง'},401);
+    }
+    return respond({ error: 'คำขอไม่ถูกต้อง' }, 400);
+  } catch { return respond({ error: 'เปิดพื้นที่ส่วนตัวไม่สำเร็จ กรุณาลองใหม่' }, 503); }
+}

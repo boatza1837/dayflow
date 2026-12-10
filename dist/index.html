@@ -1,23 +1,8 @@
-<!doctype html>
-<html lang="th">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#192520"><meta name="description" content="Dayflow รวมงานเรียน เดดไลน์ โน้ต และตารางสอบไว้ในที่เดียว — ต้นแบบสำหรับ Boat"><title>Dayflow — ทุกเรื่องเรียน ในที่เดียว</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
-<body>
-<aside class="sidebar" id="sidebar">
- <a class="brand" href="#home" aria-label="Dayflow หน้าหลัก"><span class="brand-mark">d<span></span></span>dayflow<span class="brand-dot">.</span></a>
- <div class="workspace"><span class="workspace-icon">B</span><div><strong>Boat’s space</strong><small>ชีวิตมหา’ลัย ในที่เดียว</small></div><span class="workspace-arrow">⌄</span></div>
- <div class="nav-caption">MY SPACE</div>
- <nav id="navigation"></nav>
- <div class="nav-caption source-caption">แหล่งข้อมูลตัวอย่าง</div>
- <button class="source-mini" data-source="classroom"><span class="source-logo classroom">▣</span><span>Google Classroom</span><span class="demo-dot"></span></button>
- <button class="source-mini" data-source="prof"><span class="source-logo prof">&lt;/&gt;</span><span>เว็บอาจารย์</span><span class="demo-dot"></span></button>
- <button class="source-mini" data-source="reg"><span class="source-logo reg">K</span><span>REG KKU</span><span class="demo-dot"></span></button>
- <div class="sidebar-bottom"><div class="quiet-card"><span data-icon="spark"></span><strong>พื้นที่ให้หัวโล่งขึ้น</strong><p>เก็บเรื่องที่ต้องจำไว้ที่นี่<br>แล้วไปโฟกัสกับสิ่งตรงหน้า</p></div><button class="profile" id="profile-btn"><span class="avatar">B</span><span><strong>Boat</strong><small>Computer Science · KKU</small></span><span data-icon="settings"></span></button></div>
-</aside>
-<div class="scrim" id="scrim"></div>
-<div class="main-shell">
- <header class="topbar"><div class="breadcrumb"><button class="icon-btn mobile-menu" id="menu-btn" aria-label="เปิดเมนู"><span data-icon="menu"></span></button><span>My space</span><span class="crumb-divider">/</span><strong id="crumb">ภาพรวม</strong></div><div class="top-actions"><label class="search-box"><span data-icon="search"></span><input id="search" placeholder="ค้นหางาน วิชา หรือโน้ต..." aria-label="ค้นหางาน วิชา หรือโน้ต"><kbd>/</kbd></label><button class="icon-btn notification-button" id="bell-btn" aria-label="ดูการแจ้งเตือน"><span data-icon="bell"></span><span class="notification-dot"></span></button><span class="avatar top-avatar">B</span></div></header>
- <main id="app"></main>
- <footer>dayflow <span>Less remembering. More living.</span><span class="footer-right">ต้นแบบ · ข้อมูลเก็บในเบราว์เซอร์นี้</span></footer>
-</div>
-<dialog id="modal"><div id="modal-content"></div></dialog><div id="toast" role="status" aria-live="polite"></div>
-</body></html>
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#284c38"><title>Dayflow · ปฏิทินส่วนรวม</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/dayflow.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><script defer src="/pwa.js"></script><script defer src="/community.js"></script></head>
+<body class="community"><header><a class="brand" href="/">dayflow<span class="brand-dot">.</span></a><a class="btn btn-light" href="/personal">🔒 ตารางส่วนตัว</a></header>
+<main><div class="page-heading"><div><h1>ปฏิทินส่วนรวม</h1><p class="subtitle">งานส่ง ตารางสอบ และนัดหมายที่ทุกคนช่วยกันเพิ่มได้</p></div><button class="btn btn-primary" id="add">+ เพิ่มรายการ</button></div>
+<div class="toolbar"><button class="btn btn-light" data-install>ติดตั้งแอป</button><button class="btn btn-light" data-push>เปิดแจ้งเตือน</button><button class="btn btn-light" id="copy">คัดลอกลิงก์แชร์</button></div><p class="small-label" data-pwa-status role="status"></p>
+<div class="section-heading"><div class="calendar-toolbar"><button class="icon-btn" id="previous" aria-label="เดือนก่อน">‹</button><strong id="month"></strong><button class="icon-btn" id="next" aria-label="เดือนถัดไป">›</button></div><label class="small-label"><input type="checkbox" id="all" checked> แสดงทั้งเดือน</label></div>
+<section class="panel"><div class="calendar-grid" id="grid"></div></section>
+<section class="calendar-detail"><div class="section-heading"><h2 id="list-title">รายการในเดือนนี้</h2><span class="small-label">เวลาไทย</span></div><div id="items" class="panel" aria-live="polite"></div></section></main>
+<dialog id="editor"><div class="modal-header"><h2>เผยแพร่ลงส่วนรวม</h2><button class="icon-btn" id="close" aria-label="ปิด">✕</button></div><div class="modal-body"><form id="entry"><p>ทุกคนที่เปิดเว็บจะเห็นรายการนี้ ตรวจรายละเอียดก่อนแชร์</p><label class="form-field">ชื่อรายการ<input name="title" maxlength="140" required></label><div class="form-grid"><label class="form-field">วิชา / กลุ่ม<input name="course" maxlength="80" required></label><label class="form-field">ประเภท<select name="kind"><option value="task">งานส่ง</option><option value="exam">สอบ</option><option value="event">อีเวนต์</option></select></label></div><div class="form-grid"><label class="form-field">วันที่<input type="date" name="date" required></label><label class="form-field">เวลา<input type="time" name="time" required></label></div><label class="form-field">รายละเอียด<textarea name="details" maxlength="2000"></textarea></label><p id="form-error" role="alert"></p><button class="btn btn-primary" type="submit">เผยแพร่</button></form></div></dialog></body></html>

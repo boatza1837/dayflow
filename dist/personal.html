@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="th">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#192520"><meta name="description" content="Dayflow รวมงานเรียน เดดไลน์ โน้ต และตารางสอบไว้ในที่เดียว — ต้นแบบสำหรับ Boat"><title>Dayflow — ทุกเรื่องเรียน ในที่เดียว</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="stylesheet" href="/dayflow.css"><script defer src="/pwa.js"></script><script defer src="/private-gate.js"></script></head>
+<body><section id="private-gate" class="panel gate">กำลังตรวจสิทธิ์…</section><div id="private-workspace" hidden>
+<aside class="sidebar" id="sidebar">
+ <a class="brand" href="#home" aria-label="Dayflow หน้าหลัก"><span class="brand-mark">d<span></span></span>dayflow<span class="brand-dot">.</span></a>
+ <div class="workspace"><span class="workspace-icon">B</span><div><strong>Boat’s space</strong><small>ชีวิตมหา’ลัย ในที่เดียว</small></div><span class="workspace-arrow">⌄</span></div>
+ <div class="nav-caption">MY SPACE</div>
+ <nav id="navigation"></nav><a class="nav-item" href="/">ปฏิทินส่วนรวม</a><button class="nav-item" id="lock-private">ล็อกตารางส่วนตัว</button><button class="nav-item" data-install>ติดตั้งแอป</button><button class="nav-item" data-push>เปิดแจ้งเตือน</button><p class="small-label" data-pwa-status role="status"></p>
+ <div class="nav-caption source-caption">แหล่งข้อมูลตัวอย่าง</div>
+ <button class="source-mini" data-source="classroom"><span class="source-logo classroom">▣</span><span>Google Classroom</span><span class="demo-dot"></span></button>
+ <button class="source-mini" data-source="prof"><span class="source-logo prof">&lt;/&gt;</span><span>เว็บอาจารย์</span><span class="demo-dot"></span></button>
+ <button class="source-mini" data-source="reg"><span class="source-logo reg">K</span><span>REG KKU</span><span class="demo-dot"></span></button>
+ <div class="sidebar-bottom"><div class="quiet-card"><span data-icon="spark"></span><strong>พื้นที่ให้หัวโล่งขึ้น</strong><p>เก็บเรื่องที่ต้องจำไว้ที่นี่<br>แล้วไปโฟกัสกับสิ่งตรงหน้า</p></div><button class="profile" id="profile-btn"><span class="avatar">B</span><span><strong>Boat</strong><small>Computer Science · KKU</small></span><span data-icon="settings"></span></button></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+<div class="main-shell">
+ <header class="topbar"><div class="breadcrumb"><button class="icon-btn mobile-menu" id="menu-btn" aria-label="เปิดเมนู"><span data-icon="menu"></span></button><span>My space</span><span class="crumb-divider">/</span><strong id="crumb">ภาพรวม</strong></div><div class="top-actions"><label class="search-box"><span data-icon="search"></span><input id="search" placeholder="ค้นหางาน วิชา หรือโน้ต..." aria-label="ค้นหางาน วิชา หรือโน้ต"><kbd>/</kbd></label><button class="icon-btn notification-button" id="bell-btn" aria-label="ดูการแจ้งเตือน"><span data-icon="bell"></span><span class="notification-dot"></span></button><span class="avatar top-avatar">B</span></div></header>
+ <main id="app"></main>
+ <footer>dayflow <span>Less remembering. More living.</span><span class="footer-right">ต้นแบบ · พื้นที่ส่วนตัว · ยืนยันด้วย Authenticator</span></footer>
+</div>
+<dialog id="modal"><div id="modal-content"></div></dialog><div id="toast" role="status" aria-live="polite"></div>
+</div></body></html>

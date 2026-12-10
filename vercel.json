@@ -1,4 +1,18 @@
 {
-  "version": 2,
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/shared",
+      "destination": "/shared/index.html"
+    },
+    {
+      "source": "/personal",
+      "destination": "/personal.html"
+    }
+  ],
+  "functions": {
+    "api/dayflow.js": {
+      "maxDuration": 60
+    }
+  }
 }
