@@ -1,18 +1,16 @@
 {
   "outputDirectory": "dist",
   "rewrites": [
-    {
-      "source": "/shared",
-      "destination": "/shared/index.html"
-    },
-    {
-      "source": "/personal",
-      "destination": "/personal.html"
-    }
+    { "source": "/shared", "destination": "/shared/index.html" },
+    { "source": "/personal", "destination": "/personal.html" },
+    { "source": "/reminders", "destination": "/reminders.html" }
   ],
   "functions": {
-    "api/dayflow.js": {
-      "maxDuration": 60
+    "api/dayflow.js": { "maxDuration": 60 },
+    "api/deliver.js": {
+      "experimentalTriggers": [
+        { "type": "queue/v2beta", "topic": "dayflow-reminders" }
+      ]
     }
   }
 }

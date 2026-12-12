@@ -53,10 +53,10 @@ async function load() {
     const result = await response.json().catch(() => { throw Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (HTTP ' + response.status + ')'); });
     if (n!==requestNumber) return;
     if(!response.ok) throw Error(result.error);
-    items=result.items;render();
+    items=result.items;render();if(month===current.slice(0,7))window.showPublicDay?.(items);
     if(result.truncated) byId('items').append(node('div','แสดง 500 รายการแรกของเดือนนี้','empty'));
   } catch(error) {
-    if(n===requestNumber) byId('items').replaceChildren(node('div',error.message || 'โหลดปฏิทินไม่สำเร็จ','empty'));
+    if(n===requestNumber&&month===current.slice(0,7)) byId('agenda').textContent='โหลดตารางไม่สำเร็จ';if(n===requestNumber) byId('items').replaceChildren(node('div',error.message || 'โหลดปฏิทินไม่สำเร็จ','empty'));
   }
 }
 function move(delta) {
@@ -79,7 +79,7 @@ function edit(draft) {
   }
   editor.showModal();
 }
-byId('add').onclick=()=>edit({});
+byId('add').onclick=()=>edit({});window.addToday=()=>edit({date:current});
 byId('close').onclick=()=>editor.close();
 form.onsubmit=async event=>{
   event.preventDefault();const button=form.querySelector('[type=submit]');button.disabled=true;
@@ -96,3 +96,5 @@ render();load();
 const draft=sessionStorage.getItem('dayflow.draft');
 if(draft){try{edit(JSON.parse(draft));}catch{sessionStorage.removeItem('dayflow.draft');}}
 setInterval(()=>{if(!document.hidden&&!editor.open)load();},30000);
+
+if(month!==current.slice(0,7))fetch('/api/dayflow?month='+current.slice(0,7)).then(r=>r.json()).then(data=>window.showPublicDay(data.items)).catch(()=>byId('agenda').textContent='โหลดตารางไม่สำเร็จ');

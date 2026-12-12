@@ -1,0 +1,355 @@
+body.community {
+  --bg: #faf9f4;
+  --ink: #292e25;
+  --line: #e9e8de;
+  --green: #466914;
+  background:
+    radial-gradient(ellipse 80% 550px at 42% 100px, #f6eada, transparent),
+    var(--bg);
+  font-family: Manrope, "IBM Plex Sans Thai", "Noto Sans Thai", sans-serif;
+}
+.community > header {
+  margin: 20px auto 0;
+  width: min(1100px, 94%);
+  padding: 10px 14px 10px 24px;
+  gap: 12px;
+  background: #fffffff2;
+  border: 1px solid #fff;
+  border-radius: 50px;
+  box-shadow: 0 6px 28px #563e1810;
+  flex-wrap: wrap;
+}
+.community .brand {
+  font: bold 26px Arial;
+  letter-spacing: -1.2px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-right: auto;
+}
+.community .brand img {
+  width: 40px;
+  margin-right: 8px;
+}
+.community .brand-dot,
+.leaf {
+  color: #658e14;
+}
+.community main {
+  width: min(1060px, 92%);
+  margin: 0 auto;
+  padding: 0 0 60px;
+}
+.community .btn,
+.pillnav {
+  border-radius: 30px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.community .btn-primary,
+.community .connect {
+  background: #287644;
+  color: white;
+  box-shadow: 0 3px 0 #215e37;
+}
+.community .btn:hover,
+.pillnav:hover {
+  filter: brightness(0.95);
+  background-color: #e8f5c8;
+  color: #293221;
+}
+.community .btn:disabled {
+  opacity: 0.55;
+}
+.flowHero {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 5%;
+  align-items: center;
+  padding: 42px 0;
+}
+.flowHero h1,
+.examples h2 {
+  font-size: clamp(28px, 3.3vw, 44px);
+  line-height: 1.28;
+  margin: 8px 0;
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+.clockface {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.clockface strong {
+  font: 800 clamp(70px, 8vw, 105px)/1.15 Arial;
+  letter-spacing: -5px;
+}
+.clockface img {
+  width: 30%;
+  max-width: 144px;
+}
+.flowHero p {
+  margin: 8px 0 16px;
+  color: #625e53;
+}
+.overline {
+  font: bold 12px Arial;
+  letter-spacing: 2px;
+  color: #587919;
+}
+.sheet,
+.examples {
+  background: #fffefb;
+  border: 1px solid #ebe8dc;
+  border-radius: 26px;
+  padding: 24px;
+  box-shadow: 0 15px 32px -18px #493d2336;
+  min-width: 0;
+}
+.sheet h2,
+.exampleTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 21px;
+}
+.sheet small,
+.examples small {
+  color: #717365;
+  font-size: 13px;
+  font-weight: 500;
+}
+#agenda {
+  overflow: auto;
+  max-height: 355px;
+}
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.slot time {
+  font-weight: 600;
+}
+.slot article {
+  background: white;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #eceae3;
+  padding: 12px 14px;
+  border-radius: 16px;
+  position: relative;
+  margin-left: 8px;
+  overflow-wrap: anywhere;
+}
+.slot article:before {
+  content: "";
+  position: absolute;
+  left: -17px;
+  top: -12px;
+  bottom: -12px;
+  border-left: 1px solid #dce4ca;
+}
+.slot article:after {
+  content: "";
+  position: absolute;
+  left: -22px;
+  top: 45%;
+  width: 11px;
+  height: 11px;
+  border-radius: 100%;
+  background: var(--dot, #82af22);
+}
+.slot small {
+  display: block;
+}
+.flowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.community .page-heading {
+  margin: 10px 0 18px;
+}
+.community .panel,
+.community dialog {
+  border-radius: 22px;
+}
+.community .calendar-cell.selected {
+  background: #ebf6d3;
+}
+.community .calendar-cell.today .date {
+  background: #507617;
+  color: white;
+}
+.flowEmpty {
+  padding: 28px 8px;
+  text-align: center;
+  color: #727268;
+  background: #fafaf4;
+  border: 1px dashed #dcddce;
+  border-radius: 16px;
+}
+.examples {
+  margin: 28px 0;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 5%;
+  align-items: center;
+  padding: 32px;
+}
+.examples h2 {
+  color: #628d0e;
+}
+.chat {
+  background: #edf1f3;
+  border-radius: 20px;
+  padding: 18px;
+  min-width: 0;
+}
+.bubble {
+  background: #a9e767;
+  border-radius: 18px 4px 18px 18px;
+  padding: 9px 16px;
+  width: fit-content;
+  margin: 0 0 14px auto;
+  font-size: 14px;
+}
+.flexcard {
+  background: white;
+  box-shadow: 0 5px 12px #34433412;
+  border-radius: 17px;
+  overflow: hidden;
+  max-width: 340px;
+}
+.flexcard > * {
+  padding: 10px 18px;
+}
+.flexcard header {
+  background: #dffa9d;
+  color: #34501a;
+  font: bold 12px Arial;
+  letter-spacing: 1px;
+}
+.flexcard b {
+  display: block;
+  font-size: 21px;
+  padding-bottom: 0;
+}
+.flexcard .leaf {
+  font-weight: bold;
+}
+.flexcard button {
+  color: #416331;
+  font-weight: 600;
+  font-size: 14px;
+}
+.flexcard button:first-child,
+#examples button.active {
+  background: #397228;
+  color: white;
+  border-radius: 24px;
+}
+#examples button,
+.slot button {
+  padding: 7px 12px;
+  border: 1px solid #daddcc;
+  background: #fff;
+  border-radius: 30px;
+  font-size: 13px;
+}
+#paircode {
+  word-break: break-all;
+  color: #366516;
+}
+#week {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+#week button {
+  flex: 1;
+  padding: 6px 0;
+  border-radius: 14px;
+  font-size: 14px;
+  background: #f6f6ef;
+}
+#week button.active {
+  background: #dafa93;
+}
+#week b {
+  display: block;
+  font-size: 17px;
+}
+#feedback {
+  color: #974420;
+}
+@media (max-width: 760px) {
+  .community > header {
+    gap: 3px;
+    padding: 7px 10px;
+    margin-top: 10px;
+  }
+  .community .brand {
+    font-size: 21px;
+  }
+  .community .brand img {
+    width: 30px;
+    margin-right: 3px;
+  }
+  .community > header a:not(.brand) {
+    font-size: 12px;
+    padding: 9px 8px;
+  }
+  .flowHero,
+  .examples {
+    grid-template-columns: 100%;
+    gap: 20px;
+    padding: 26px 0;
+  }
+  .flowHero h1 {
+    font-size: 32px;
+  }
+  .clockface {
+    justify-content: space-between;
+  }
+  .clockface strong {
+    font-size: 80px;
+  }
+  .sheet,
+  .examples {
+    padding: 16px;
+  }
+  .chat {
+    padding: 12px;
+  }
+  .community .page-heading {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .community .btn {
+    padding: 9px 13px;
+  }
+  .slot {
+    gap: 10px;
+  }
+  .slot article {
+    padding: 10px;
+  }
+  .community .calendar-cell {
+    min-width: 0;
+  }
+  .community .toolbar {
+    flex-wrap: wrap;
+  }
+}

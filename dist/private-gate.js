@@ -35,7 +35,7 @@ function showForm(setup) {
   const form=gate.querySelector('form');
   form.onsubmit=async event=>{
     event.preventDefault();const button=form.querySelector('button');button.disabled=true;
-    try { await privateRequest({action:'verify',code:form.elements.code.value,setup:Boolean(setup),accountId:accountInput.value.trim()});location.reload(); }
+    try { await privateRequest({action:'verify',code:form.elements.code.value,setup:Boolean(setup),accountId:accountInput.value.trim()});if(sessionStorage.getItem('df.return')==='line'){sessionStorage.removeItem('df.return');location.replace('/reminders')}else location.reload(); }
     catch(error){form.querySelector('[role=alert]').textContent=error.message;button.disabled=false;}
   };
 }

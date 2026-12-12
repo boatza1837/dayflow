@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#284c38" />
+    <title>Dayflow · เตือนใน LINE</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/dayflow.css" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <script defer src="/pwa.js"></script>
+    <link rel="stylesheet" href="/flow.css" />
+    <script defer src="/flow.js"></script>
+    <script defer src="/alerts.js"></script>
+  </head>
+  <body class="community">
+    <header>
+      <a class="brand" href="/"
+        ><img src="/bell.svg" alt="" />dayflow<span class="brand-dot"
+          >.</span
+        ></a
+      ><a href="/personal" class="pillnav">ตารางส่วนตัว</a
+      ><a href="/" class="btn connect">ปฏิทินรวม</a>
+    </header>
+    <main>
+      <section class="flowHero">
+        <div>
+          <span class="overline" id="dateNow"></span>
+          <h1>เตือนผ่าน <span class="leaf">LINE</span></h1>
+          <div class="clockface">
+            <strong id="now">--:--</strong><img src="/bell.svg" alt="" />
+          </div>
+          <p id="status">กำลังตรวจสอบบัญชี…</p>
+          <div class="flowActions" id="actions"></div>
+          <p id="paircode"></p>
+          <div id="feedback" role="alert"></div>
+        </div>
+        <section class="sheet">
+          <h2>
+            <span id="scope">การแจ้งเตือน</span><small id="count">เวลาไทย</small>
+          </h2>
+          <div id="week"></div>
+          <div id="agenda" aria-live="polite"></div>
+        </section>
+      </section>
+      <section class="sheet" id="upcoming" hidden>
+        <h2>รายการที่ตั้งไว้ <small>แสดงรอบถัดไป</small></h2>
+        <div id="pending"></div>
+      </section>
+      <section class="examples">
+        <div>
+          <span class="overline">DAYFLOW × LINE</span>
+          <h2>พิมพ์สั้น ๆ<br />แล้วให้เราเตือน</h2>
+          <p>ลองเลือกตัวอย่างเพื่อดูการ์ดตอบกลับ<br />ที่นี่จะไม่บันทึกหรือส่งข้อความจริง</p>
+          <div class="flowActions" id="examples"></div>
+          <p><a href="/reminders" class="leaf">จัดการการแจ้งเตือน ↗</a></p>
+        </div>
+        <div class="chat">
+          <div class="bubble" id="exampleMsg"></div>
+          <div class="flexcard" id="card"></div>
+        </div>
+      </section>
+    </main>
+    <dialog id="change">
+      <form id="alarm" class="modal-body">
+        <h2 id="prompt">ตั้งเตือนส่วนตัว</h2>
+        <label class="form-field" id="pick"
+          >เลือกจากตารางส่วนตัว<select id="choices">
+            <option value="">เขียนเอง</option>
+          </select></label
+        ><label class="form-field"
+          >เรื่อง<input name="title" maxlength="120" required /></label
+        ><label class="form-field"
+          >เวลาไทย<input type="datetime-local" required name="time" /></label
+        ><label class="form-field"
+          >เตือนซ้ำ<select name="cycle">
+            <option value="once">ครั้งเดียว</option>
+            <option value="daily">ทุกวัน</option>
+            <option value="weekly">ทุกสัปดาห์</option>
+            <option value="monthly">ทุกเดือน</option>
+          </select></label
+        >
+        <p role="alert"></p>
+        <div class="flowActions">
+          <button type="button" id="close" class="btn btn-light">ปิด</button
+          ><button class="btn btn-primary">บันทึก</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
