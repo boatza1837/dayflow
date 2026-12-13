@@ -3,6 +3,9 @@ import { neon } from '@neondatabase/serverless';
 import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 
+import { waitUntil } from '@vercel/functions';
+import { scheduleCalendar } from '../lib/calendar.js';
+
 const SESSION_SECONDS = 180 * 24 * 60 * 60;
 const hash = value => createHash('sha256').update(value).digest('hex');
 const cookie = (key, value, age) =>
@@ -68,6 +71,7 @@ async function handler(request) {
     if (body?.action === 'save' && body.data && ['tasks','events','notes'].every(key=>Array.isArray(body.data[key]))) {
       const rows = await sql`UPDATE dayflow_private SET data=${JSON.stringify(body.data)}::jsonb
         WHERE id=${id} AND session_hash=${token} AND session_until>now() RETURNING id`;
+      if (rows.length) waitUntil(scheduleCalendar(id).catch(()=>console.error('Private calendar queue failed')));
       return rows.length ? respond({ ok:true }) : respond({error:'กรุณายืนยันรหัสอีกครั้ง'},401);
     }
     return respond({ error: 'คำขอไม่ถูกต้อง' }, 400);

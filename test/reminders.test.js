@@ -6,6 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { parse, stamp, local, nextTime } from "../lib/reminder.js";
 import { setup, digest, deliver, change } from "../lib/store.js";
 import { webhook, respond } from "../api/line.js";
+import { runCalendar } from "../lib/calendar.js";
 import { web } from "../api/reminders.js";
 test("Thai clock, rollovers and recurrence", () => {
   const now = stamp("2026-12-31T23:55");
@@ -86,6 +87,7 @@ test("session, pair, signed webhook, isolation, queue and retries", async (t) =>
       headers: { "x-line-signature": sig },
       body,
     });
+  const synced=[];
   let replies = 0;
   const sig = createHmac("sha256", "test").update(body).digest("base64");
   assert.equal((await webhook(send("bad"), () => sql)).status, 401);
@@ -94,8 +96,10 @@ test("session, pair, signed webhook, isolation, queue and retries", async (t) =>
       send(sig),
       () => sql,
       async () => replies++,
+      async id=>synced.push(id),
     );
   assert.equal(replies, 1);
+  assert.deepEqual(synced,[owner]);
   assert.equal((await call()).linked, true);
   const [bound]=await sql`SELECT owner,uid,pin,expires FROM df_links`;
   assert.deepEqual(bound,{owner,uid:"U",pin:null,expires:null});
@@ -144,7 +148,36 @@ test("session, pair, signed webhook, isolation, queue and retries", async (t) =>
   await deliver(sql, job, queue, push);
   assert.equal(pushes[1][1].to, "G");
   assert.equal(jobs.length, 4);
+  const now=stamp('2027-01-10T08:00');
+  const shared=randomUUID(), imported=randomUUID();
+  for (const [id,title] of [[shared,'กลุ่มเรียน'],[imported,'สำเนา']])
+    await sql`INSERT INTO dayflow_items(id,title,course,kind,date,time,details,author_key)
+    VALUES(${id},${title},'CP','task','2027-01-10','09:00','','a')`;
+  const data={tasks:[
+    {id:'a',title:'ส่วนตัวหนึ่ง',due:'2027-01-10T09:00'},
+    {id:'b',title:'ส่งแล้ว',status:'submitted',due:'2027-01-10T09:00'},
+    {id:'c',title:'สำเนาของฉัน',sharedId:imported,due:'2027-01-10T09:00'}
+  ],events:[{id:'d',title:'นัดต่อไป',date:'2027-01-10',time:'10:00'}]};
+  await sql`UPDATE dayflow_private SET data=${JSON.stringify(data)}::jsonb WHERE id=${owner}`;
+  const wakes=[],direct=[];
+  const run=at=>runCalendar(sql,owner,async (...args)=>wakes.push(args),async (...args)=>direct.push(args),at);
+  await run(now);
+  await run(now);
+  assert.equal(direct.length,1);
+  assert.equal(direct[0][1].to,'U');
+  assert.match(direct[0][2],/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-8[a-f0-9]{3}-[a-f0-9]{12}$/);
+  const alert=direct[0][1].messages[0].altText;
+  assert.match(alert,/ส่วนรวม · กลุ่มเรียน/);
+  assert.match(alert,/ส่วนตัว · ส่วนตัวหนึ่ง/);
+  assert.match(alert,/ส่วนตัว · สำเนาของฉัน/);
+  assert.doesNotMatch(alert,/ส่งแล้ว|ส่วนรวม · สำเนา|นัดต่อไป/);
+  assert.deepEqual(wakes,[[owner,3600]]);
+  await run(now+3600000);
+  assert.equal(direct.length,2);
+  assert.match(direct[1][1].messages[0].altText,/นัดต่อไป/);
   await call({ op: "unlink" });
+  await run(now);
+  assert.equal(direct.length,2);
   assert.equal((await call()).linked, false);
   assert.equal((await call()).rows.length, 1);
 });

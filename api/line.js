@@ -2,6 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { pinHash, digest, setup, draft, change, line, ready } from "../lib/store.js";
 import { local, parse, stamp, card, flex, openWeb } from "../lib/reminder.js";
+import { scheduleCalendar, calendarRows } from "../lib/calendar.js";
 const notice = (t) => flex("แจ้งเตือน", t, [], [openWeb]);
 const help = () =>
   flex(
@@ -15,7 +16,7 @@ const help = () =>
     ],
     [openWeb],
   );
-export async function respond(sql, e, queue) {
+export async function respond(sql, e, queue, sync = scheduleCalendar) {
   const { userId: uid, groupId: group = null, type } = e.source;
   if (!uid || !["user", "group"].includes(type) || (type === "group" && !group))
     return [];
@@ -46,8 +47,15 @@ export async function respond(sql, e, queue) {
     if (!attempts.length) return [notice("ลองหลายครั้งแล้ว กรุณารอ 5 นาทีแล้วขอรหัสใหม่")];
     const rows =
       await sql`UPDATE df_links SET uid=${uid},pin=null,expires=null WHERE pin=${pinHash(pair[1])} AND expires>now() AND uid IS NULL RETURNING owner`;
+    if(rows.length) {
+      try { await sync(rows[0].owner); }
+      catch {
+        await sql`UPDATE df_links SET uid=null WHERE owner=${rows[0].owner} AND uid=${uid}`;
+        return [notice("ตั้งคิวเตือนไม่สำเร็จ กรุณาขอรหัสเชื่อมใหม่")];
+      }
+    }
     return rows.length
-      ? [notice("เชื่อม Dayflow แล้ว"), help()]
+      ? [notice("เชื่อมแล้ว จะเตือนงานส่วนรวมและส่วนตัวในแชตนี้ล่วงหน้า 1 ชั่วโมง"), help()]
       : [notice("รหัสหมดอายุหรือไม่ถูกต้อง ขอใหม่บนเว็บได้เลย")];
   }
   const owner = link?.owner;
@@ -86,6 +94,11 @@ export async function respond(sql, e, queue) {
     );
     const rows =
       await sql`SELECT title,at FROM df_alerts WHERE group_id IS NOT DISTINCT FROM ${group} AND (group_id IS NOT NULL OR owner=${owner || null}) AND state IN ('waiting','sent','done') AND at>=${start} AND at<${start + 86400000} ORDER BY at LIMIT 11`;
+    if (!group && owner) {
+      const agenda=await calendarRows(sql,owner,start,start+86400000);
+      for(const item of agenda?.rows || [])rows.push({at:item.at,title:item.scope+" · "+item.title});
+      rows.sort((a,b)=>a.at-b.at);
+    }
     const lines = rows
       .slice(0, 10)
       .map((r) => local(+r.at).slice(11) + "  ·  " + r.title);
@@ -127,7 +140,7 @@ export async function respond(sql, e, queue) {
   }
   return messages;
 }
-export async function webhook(req, connect, reply = line) {
+export async function webhook(req, connect, reply = line, sync = scheduleCalendar) {
   if (req.method !== "POST" || !ready())
     return new Response(null, { status: 403 });
   const bytes = Buffer.from(await req.arrayBuffer());
@@ -155,7 +168,7 @@ export async function webhook(req, connect, reply = line) {
     if (!inserted.length) continue;
     let messages;
     try {
-      messages = await respond(sql, e);
+      messages = await respond(sql, e, undefined, sync);
     } catch (err) {
       await sql`DELETE FROM df_hooks WHERE event=${key}`;
       throw err;

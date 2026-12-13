@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
+import { scheduleCalendar } from '../lib/calendar.js';
 import { waitUntil } from '@vercel/functions';
 import webpush from 'web-push';
 
@@ -126,6 +127,7 @@ async function handler(request) {
       const existing = await sql`SELECT id FROM dayflow_items WHERE id = ${id} AND author_key = ${author}`;
       return existing.length ? reply({ id }) : reply({ error: 'เพิ่มรายการถี่เกินไป กรุณารอสักครู่' }, 429);
     }
+    waitUntil(scheduleCalendar(null).catch(()=>console.error('Shared calendar queue failed')));
     waitUntil(notify(sql, { id, title, course, date }, url.origin).catch(() => {}));
     return reply({ id }, 201);
   } catch (error) {
