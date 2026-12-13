@@ -60,7 +60,7 @@ test("session, pair, signed webhook, isolation, queue and retries", async (t) =>
         sql,
       )
     ).json();
-  const { pin } = await call({ op: "pair" });
+  const first = await call({ op: "pair" });
   const event = (text) => ({
     type: "message",
     webhookEventId: randomUUID(),
@@ -69,7 +69,17 @@ test("session, pair, signed webhook, isolation, queue and retries", async (t) =>
     source: { type: "user", userId: "U" },
     message: { type: "text", text },
   });
-  const body = JSON.stringify({ events: [event("เชื่อม " + pin)] });
+  assert.match(first.pin,/^[0-9]{8}$/);
+  await respond(sql,{...event(first.pin), source:{type:"group",userId:"U",groupId:"G"}});
+  assert.equal((await call()).linked,false);
+  await sql`UPDATE df_links SET expires=now()-interval '1 minute'`;
+  await respond(sql,event(first.pin));
+  assert.equal((await call()).linked,false);
+  const {pin}=await call({op:"pair"});
+  for(let n=0;n<6;n++) await respond(sql,{...event("00000000"),source:{type:"user",userId:"other"}});
+  await respond(sql,{...event(pin),source:{type:"user",userId:"other"}});
+  assert.equal((await call()).linked,false);
+  const body = JSON.stringify({ events: [event(pin)] });
   const send = (sig) =>
     new Request("https://localhost/api/line", {
       method: "POST",
@@ -87,6 +97,8 @@ test("session, pair, signed webhook, isolation, queue and retries", async (t) =>
     );
   assert.equal(replies, 1);
   assert.equal((await call()).linked, true);
+  const [bound]=await sql`SELECT owner,uid,pin,expires FROM df_links`;
+  assert.deepEqual(bound,{owner,uid:"U",pin:null,expires:null});
   const [card] = await respond(sql, event("เตือนส่ง Lab พรุ่งนี้ 16:00"));
   const action = card.contents.footer.contents[0].action;
   const jobs = [],

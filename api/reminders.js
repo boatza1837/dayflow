@@ -1,4 +1,5 @@
-import { randomBytes } from "node:crypto";
+import { pinHash } from "../lib/store.js";
+import { randomInt } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { setup, digest, draft, change, ready } from "../lib/store.js";
 import { stamp } from "../lib/reminder.js";
@@ -57,8 +58,9 @@ export async function web(req, sql) {
   }
   if (!ready()) return json({ error: "ยังไม่ได้เชื่อม LINE OA" }, 503);
   if (b.op === "pair" && !link?.uid) {
-    const pin = randomBytes(12).toString("hex");
-    await sql`INSERT INTO df_links(owner,pin,expires) VALUES(${owner},${digest(pin)},now()+interval '5 minutes') ON CONFLICT(owner) DO UPDATE SET pin=excluded.pin,expires=excluded.expires WHERE df_links.uid IS NULL`;
+    const pin = String(randomInt(10000000, 100000000));
+    const created = await sql`INSERT INTO df_links(owner,pin,expires) VALUES(${owner},${pinHash(pin)},now()+interval '5 minutes') ON CONFLICT(owner) DO UPDATE SET pin=excluded.pin,expires=excluded.expires WHERE df_links.uid IS NULL RETURNING owner`;
+    if (!created.length) return json({error:"บัญชีนี้เชื่อม LINE แล้ว"},409);
     return json({ pin });
   }
   if (!link?.uid) return json({ error: "กรุณาผูกบัญชีก่อน" }, 403);

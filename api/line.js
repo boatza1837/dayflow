@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { digest, setup, draft, change, line, ready } from "../lib/store.js";
+import { pinHash, digest, setup, draft, change, line, ready } from "../lib/store.js";
 import { local, parse, stamp, card, flex, openWeb } from "../lib/reminder.js";
 const notice = (t) => flex("แจ้งเตือน", t, [], [openWeb]);
 const help = () =>
@@ -34,10 +34,18 @@ export async function respond(sql, e, queue) {
   )
     return [];
   const [link] = await sql`SELECT owner FROM df_links WHERE uid=${uid}`;
-  const pair = text.match(/^เชื่อม ([a-f0-9]{24})$/);
+  const pair = text.match(/^(?:เชื่อม\s*)?([0-9]{8})$/);
+  if (!group && pair && link) return [notice("LINE นี้เชื่อมบัญชีอยู่แล้ว หากต้องการเปลี่ยน ให้ยกเลิกการเชื่อมต่อบนเว็บก่อน")];
   if (!group && pair && !link) {
+    const attempts = await sql`INSERT INTO df_pair_limits(actor,started,tries)
+      VALUES (${digest(uid)},now(),1) ON CONFLICT(actor) DO UPDATE SET
+      tries=CASE WHEN df_pair_limits.started<now()-interval '5 minutes' THEN 1 ELSE df_pair_limits.tries+1 END,
+      started=CASE WHEN df_pair_limits.started<now()-interval '5 minutes' THEN now() ELSE df_pair_limits.started END
+      WHERE df_pair_limits.tries<5 OR df_pair_limits.started<now()-interval '5 minutes'
+      RETURNING tries`;
+    if (!attempts.length) return [notice("ลองหลายครั้งแล้ว กรุณารอ 5 นาทีแล้วขอรหัสใหม่")];
     const rows =
-      await sql`UPDATE df_links SET uid=${uid},pin=null,expires=null WHERE pin=${digest(pair[1])} AND expires>now() AND uid IS NULL RETURNING owner`;
+      await sql`UPDATE df_links SET uid=${uid},pin=null,expires=null WHERE pin=${pinHash(pair[1])} AND expires>now() AND uid IS NULL RETURNING owner`;
     return rows.length
       ? [notice("เชื่อม Dayflow แล้ว"), help()]
       : [notice("รหัสหมดอายุหรือไม่ถูกต้อง ขอใหม่บนเว็บได้เลย")];

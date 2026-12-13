@@ -6,7 +6,7 @@
 2. เปิด LINE Developers Console เลือก provider และช่อง Messaging API คัดลอก Channel secret ใน Basic settings และออก Channel access token (long-lived) ใน Messaging API
 3. ใน Vercel โปรเจกต์ dayflow เพิ่ม LINE_CHANNEL_SECRET และ LINE_CHANNEL_ACCESS_TOKEN ใน Environment Variables สำหรับ Production เท่านั้น แล้ว Redeploy เวอร์ชันล่าสุด อย่าใส่ในโค้ดหรือแชต
 4. ในช่อง Messaging API ตั้ง Webhook URL เป็น https://dayflow-blue.vercel.app/api/line กด Verify และเปิด Use webhook กับ Webhook redelivery เปิด Allow bot to join group chats หากต้องการใช้กลุ่ม ปิดข้อความตอบกลับอัตโนมัติที่ซ้ำกับบอต
-5. เพิ่ม OA เป็นเพื่อน เปิด https://dayflow-blue.vercel.app/reminders เข้าสู่ระบบ กดขอรหัสเชื่อม แล้วส่งข้อความที่คัดลอกในแชตส่วนตัวกับ OA ของคุณเท่านั้น รหัสใช้ได้ 5 นาทีครั้งเดียว ห้ามใช้รหัสจากคนอื่น กดตรวจการเชื่อมต่อ
+5. เพิ่ม OA เป็นเพื่อน เปิด https://dayflow-blue.vercel.app/reminders เข้าสู่ระบบ กดขอรหัสเชื่อม แล้วส่งเลขสุ่ม 8 หลักที่คัดลอกในแชตส่วนตัวกับ OA ของคุณเท่านั้น รหัสใช้ได้ 5 นาทีครั้งเดียว ห้ามใช้รหัสจากคนอื่น กดตรวจการเชื่อมต่อ
 6. ลองส่ง “เตือนอีก 2 นาที ส่ง Lab” กดยืนยัน ปิดเว็บแล้วตรวจว่าได้รับการ์ดเดียว ตรวจ Vercel Logs ของ /api/line และ /api/deliver ถ้าการ์ดไม่มา ดูสถานะคิว dayflow-reminders และโควตาข้อความ OA ด้วย
 
 ## ใช้งาน

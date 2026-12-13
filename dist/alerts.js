@@ -1,5 +1,6 @@
 (() => {
   const { local, day, add, $ } = window.flow;
+  let pinTimer;
   let data,
     selected = 0,
     editing;
@@ -203,14 +204,18 @@
       }
       if (!data.linked) {
         $("status").textContent =
-          "ส่งรหัสที่ได้ในแชตส่วนตัวกับ LINE OA ของ Dayflow เท่านั้น รหัสใช้ได้ครั้งเดียวใน 5 นาที";
+          "ส่งเลข 8 หลักในแชตส่วนตัวกับ LINE OA ของ Dayflow เท่านั้น ใช้ได้ครั้งเดียวใน 5 นาที ขอใหม่แล้วรหัสเดิมจะหมดอายุ";
         button(
           actions,
           "ขอรหัสเชื่อม LINE",
           async () => {
             const { pin } = await api({ op: "pair" });
-            const message = "เชื่อม " + pin;
+            const message = pin;
             $("paircode").textContent = message + " ";
+            clearTimeout(pinTimer);
+            pinTimer = setTimeout(() => {
+              if ($("paircode").textContent.startsWith(message)) $("paircode").textContent = "รหัสหมดอายุแล้ว กดขอรหัสใหม่";
+            }, 300000);
             button(
               $("paircode"),
               "คัดลอก",
