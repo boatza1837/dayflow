@@ -3,6 +3,7 @@ import { neon } from '@neondatabase/serverless';
 import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 
+const SESSION_SECONDS = 180 * 24 * 60 * 60;
 const hash = value => createHash('sha256').update(value).digest('hex');
 const cookie = (key, value, age) =>
   key + '=' + value + '; Path=/; HttpOnly; SameSite=Strict; Secure; Max-Age=' + age;
@@ -54,10 +55,10 @@ async function handler(request) {
       const step = Math.floor(epoch / 30000) + delta;
       const session = randomBytes(32).toString('hex');
       const rows = await sql`UPDATE dayflow_private SET confirmed=true, attempts=0,
-        last_step=${step}, session_hash=${hash(session)}, session_until=now()+interval '8 hours'
+        last_step=${step}, session_hash=${hash(session)}, session_until=now() + ${SESSION_SECONDS}::integer * interval '1 second'
         WHERE id=${space} AND secret=${attempt.secret} AND last_step<${step} RETURNING id`;
       if (!rows.length) return respond({error:'รหัสถูกใช้แล้ว กรุณารอรหัสถัดไป'},401);
-      return respond({ ok: true }, 200, [cookie('df_space',space,31536000),cookie('df_session',session,28800),cookie('df_pending','',0)]);
+      return respond({ ok: true }, 200, [cookie('df_space',space,31536000),cookie('df_session',session,SESSION_SECONDS),cookie('df_pending','',0)]);
     }
     if (!signedIn) return respond({ error: 'กรุณายืนยันรหัสอีกครั้ง' }, 401);
     if (body?.action === 'lock') {

@@ -10,7 +10,7 @@ async function privateRequest(body) {
   return data;
 }
 function showForm(setup) {
-  gate.innerHTML = '<h1>ตารางส่วนตัว</h1><p id="auth-guide"></p><div id="qr"></div><form><label class="form-field" id="account-label">รหัสบัญชี Dayflow<input name="accountId" autocomplete="username" placeholder="รหัสที่บันทึกไว้ตอนสร้างบัญชี"></label><label class="form-field">รหัส 6 หลัก<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label><p role="alert"></p><button class="btn btn-primary">ยืนยันรหัส</button></form><p><button type="button" class="btn btn-light" id="create-account">สร้างบัญชีใหม่ / ขอ QR ใหม่</button></p><p><a href="/">กลับปฏิทินส่วนรวม</a></p>';
+  gate.innerHTML = '<h1>ตารางส่วนตัว</h1><p id="auth-guide"></p><p class="small-label">จำการเข้าสู่ระบบ 180 วันบนเบราว์เซอร์นี้ หากใช้เครื่องร่วมกับคนอื่น ให้กดล็อกตารางส่วนตัวเมื่อใช้เสร็จ</p><div id="qr"></div><form><label class="form-field" id="account-label">รหัสบัญชี Dayflow<input name="accountId" autocomplete="username" placeholder="รหัสที่บันทึกไว้ตอนสร้างบัญชี"></label><label class="form-field">รหัส 6 หลัก<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label><p role="alert"></p><button class="btn btn-primary">ยืนยันรหัส</button></form><p><button type="button" class="btn btn-light" id="create-account">สร้างบัญชีใหม่ / ขอ QR ใหม่</button></p><p><a href="/">กลับปฏิทินส่วนรวม</a></p>';
   gate.querySelector('#auth-guide').textContent=setup
     ? 'สแกน QR ครั้งแรกด้วยแอป Authenticator หรือคัดลอกคีย์ด้านล่างเมื่อใช้เครื่องเดียวกัน แล้วใส่รหัสที่แอปแสดง'
     : 'ใส่รหัส 6 หลักจาก Authenticator บัญชีเดิม เครื่องใหม่ให้กรอกรหัสบัญชี Dayflow ด้วย';
