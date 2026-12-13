@@ -1,3 +1,4 @@
+import { publicMessage, normalizeDate } from '../lib/public-message.js';
 import { loginHint } from '../lib/signin.js';
 import { neon } from "@neondatabase/serverless";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -14,6 +15,7 @@ const help = () =>
       "ทุกวัน 2 ทุ่ม เตือนอ่านหนังสือ",
       "ทุกวันที่ 25 เวลา 09:00 จ่ายค่าหอ",
       "พรุ่งนี้มีอะไรบ้าง",
+      "เตือนพรุ่งนี้ 10:00 สอบ LAB ลงตารางสาธารณะ",
     ],
     [openWeb],
   );
@@ -65,6 +67,10 @@ export async function respond(sql, e, queue, sync = scheduleCalendar) {
     const uri = "https://dayflow-blue.vercel.app/personal#login=" + loginHint(owner);
     return [flex("ส่วนตัว", "เปิดตารางส่วนตัว", ["กรอกรหัส Authenticator 6 หลักบนเว็บ", "ลิงก์ใช้ได้ 5 นาที อย่าส่งต่อหรือส่งรหัสในแชต"],
       [{...openWeb, action:{type:"uri",label:"เข้าสู่ระบบ",uri}}])];
+  }
+  if (owner) {
+    const reply = await publicMessage(sql, owner, group, text, e, sync);
+    if (reply) return [reply];
   }
   if (e.postback && owner) {
     const [op, id, rev] = e.postback.data.split(":");
@@ -127,8 +133,10 @@ export async function respond(sql, e, queue, sync = scheduleCalendar) {
     return [notice("กรุณาตั้งเตือนส่วนตัวในแชตตรงกับ Dayflow")];
   if (!owner) return [notice("เชื่อมบัญชีในแชตส่วนตัวก่อนตั้งเตือน")];
   const both = group && /ทั้งส่วนตัวและกลุ่ม|ทั้งกลุ่มและส่วนตัว/.test(text);
+  const normalized = normalizeDate(text, e.timestamp);
+  if (!normalized) return [notice("วันกับวันที่ไม่ตรงกัน กรุณาตรวจวันที่แล้วระบุเวลาอีกครั้ง")];
   const data = parse(
-    text.replace(/ทั้งส่วนตัวและกลุ่ม|ทั้งกลุ่มและส่วนตัว/, "").replace(/^ตั้งเตือน/, "เตือน"),
+    normalized.replace(/ทั้งส่วนตัวและกลุ่ม|ทั้งกลุ่มและส่วนตัว/, "").replace(/^ตั้งเตือน/, "เตือน"),
     e.timestamp,
   );
   if (!data) return [help()];
