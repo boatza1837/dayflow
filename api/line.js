@@ -1,3 +1,4 @@
+import { loginHint } from '../lib/signin.js';
 import { neon } from "@neondatabase/serverless";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { pinHash, digest, setup, draft, change, line, ready } from "../lib/store.js";
@@ -59,6 +60,12 @@ export async function respond(sql, e, queue, sync = scheduleCalendar) {
       : [notice("รหัสหมดอายุหรือไม่ถูกต้อง ขอใหม่บนเว็บได้เลย")];
   }
   const owner = link?.owner;
+  if (!group && text === "เข้าสู่ระบบ") {
+    if (!owner) return [notice("เชื่อม LINE ใน Dayflow ก่อน หรือเปิดหน้าตารางส่วนตัวแล้วใช้ Authenticator")];
+    const uri = "https://dayflow-blue.vercel.app/personal#login=" + loginHint(owner);
+    return [flex("ส่วนตัว", "เปิดตารางส่วนตัว", ["กรอกรหัส Authenticator 6 หลักบนเว็บ", "ลิงก์ใช้ได้ 5 นาที อย่าส่งต่อหรือส่งรหัสในแชต"],
+      [{...openWeb, action:{type:"uri",label:"เข้าสู่ระบบ",uri}}])];
+  }
   if (e.postback && owner) {
     const [op, id, rev] = e.postback.data.split(":");
     if (![id, rev].every((x) => /^[a-f0-9-]{36}$/.test(x))) return [];

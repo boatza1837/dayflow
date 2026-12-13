@@ -1,0 +1,60 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+import { authenticator } from 'otplib';
+import { privateApi } from '../api/private.js';
+import { respond } from '../api/line.js';
+import { loginHint } from '../lib/signin.js';
+import { setup } from '../lib/store.js';
+
+test('Authenticator, account discovery, LINE login and isolation', async t=>{
+  process.env.LINE_CHANNEL_SECRET='unit-test';
+  const db=new PGlite();
+  t.after(()=>db.close());
+  await db.exec(await readFile('schema.sql','utf8'));
+  const sql=(s,...args)=>db.query(s.reduce((a,x,i)=>a+'$'+i+x),args).then(r=>r.rows);
+  sql.transaction=queries=>Promise.all(queries);
+  await setup(sql);
+  const post=(body,cookie='')=>privateApi(new Request('https://dayflow.test/api/private',{
+    method:'POST',headers:{origin:'https://dayflow.test','content-type':'application/json',cookie},
+    body:JSON.stringify({action:'verify',...body})
+  }),sql);
+  const a=randomUUID(),b=randomUUID();
+  const secret=authenticator.generateSecret();
+  const now=1800000010000;
+  t.mock.method(Date,'now',()=>now);
+  const codeAt=(n,key=secret)=>authenticator.clone({epoch:now+n*30000}).generate(key);
+  const enroll=await post({action:'enroll'});
+  const data=await enroll.json();
+  assert.ok(data.qr && !data.accountId);
+  const pending=enroll.headers.get('set-cookie').split(';')[0];
+  assert.equal((await post({setup:true,code:codeAt(0,data.secret)},pending)).status,200);
+  await sql`INSERT INTO dayflow_private(id,secret,confirmed) VALUES (${a},${secret},true),(${b},${secret},true)`;
+  const pair={code:codeAt(0),previous:codeAt(-1),discover:true};
+  assert.equal((await post({code:pair.code,accountId:a})).status,400);
+  assert.equal((await post(pair)).status,401);
+  await sql`UPDATE dayflow_private SET secret=${authenticator.generateSecret()} WHERE id=${b}`;
+  const login=await post(pair,'df_space='+b);
+  assert.equal(login.status,200);
+  assert.ok(login.headers.get('set-cookie').includes('df_space='+a));
+  assert.ok(login.headers.get('set-cookie').includes('Max-Age=15552000'));
+  assert.equal((await post(pair)).status,401);
+  assert.equal((await post({code:pair.code},'df_space='+a)).status,401);
+  await sql`UPDATE dayflow_private SET last_step=-1 WHERE id=${a}`;
+  assert.equal((await post({code:pair.code},'df_space='+a)).status,200);
+  await sql`INSERT INTO df_links(owner,uid) VALUES (${a},'user')`;
+  const event={type:'message',message:{type:'text',text:'เข้าสู่ระบบ'},source:{userId:'user',type:'user'}};
+  const [card]=await respond(sql,event);
+  const hint=card.contents.footer.contents[0].action.uri.split('#login=')[1];
+  assert.deepEqual(await respond(sql,{...event,source:{...event.source,type:'group',groupId:'g'}}),[]);
+  const code=codeAt(1);
+  assert.equal((await post({hint:hint+'x',code})).status,400);
+  assert.equal((await post({hint:loginHint(a,now-1),code})).status,400);
+  const linked=await post({hint,code},'df_space='+b);
+  assert.equal(linked.status,200);
+  assert.ok(linked.headers.get('set-cookie').includes('df_space='+a));
+  for(let i=0;i<2;i++) await post(pair);
+  assert.equal((await post(pair)).status,429);
+});
