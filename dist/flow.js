@@ -31,10 +31,12 @@
       $("agenda").replaceChildren();
       $("count").textContent = rows.length + " รายการ";
       for (const i of rows) {
-        const slot = add($("agenda"), "div", "");
+        const slot = add($("agenda"), "button", "");
+        slot.onclick = () => window.openPublicItem(i, rows);
         slot.className = "slot";
         add(slot, "time", i.time);
-        const info = add(slot, "article", "");
+        const info = add(slot, "span", "");
+        info.className = "agenda-info";
         info.style.setProperty(
           "--dot",
           { exam: "#ee9037", event: "#9786de" }[i.kind] || "#80a82b",
