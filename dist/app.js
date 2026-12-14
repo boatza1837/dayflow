@@ -11,15 +11,16 @@ const bangkokDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',ye
 const currentDay=bangkokDay();
 let page=location.hash==='#todos'?'tasks':'home',filter=location.hash==='#todos'?'todos':'pending',sourceFilter='all',query='',month=Number(currentDay.slice(5,7))-1,year=Number(currentDay.slice(0,4)),selectedDate=currentDay,weekDate=currentDay;
 const app=document.getElementById('app'),modal=document.getElementById('modal');
+let revision=window.dayflowPrivate.revision;
 let saves=Promise.resolve(), todoDrafts=[];
 function save(deletedTask){
   const snapshot=structuredClone(state);
-  saves=saves.catch(()=>{}).then(()=>window.dayflowPrivate.request({action:'save',data:snapshot,deletedTask}));
+  saves=saves.catch(()=>{}).then(()=>window.dayflowPrivate.request({action:'save',data:snapshot,deletedTask,revision})).then(result=>{revision=result.revision;return result});
   saves.catch(error=>toast('ยังไม่ได้บันทึก: '+error.message));
   return saves;
 }
 document.getElementById('lock-private').onclick=async ()=>{
-  try{await saves;await window.dayflowPrivate.request({action:'lock'});location.href='/'}
+  try{await saves.catch(()=>{});await window.dayflowPrivate.request({action:'lock'});location.href='/'}
   catch(error){toast(error.message)}
 };
 function toast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),3200)}
@@ -196,6 +197,7 @@ async function refreshTodos(manual=false){
     await prior;
     const result=await window.dayflowPrivate.request({action:'todoState'});
     if(requestId!==refreshId||prior!==saves||filter!=='todos'||modal.open)return;
+    revision=result.revision;
     state={...structuredClone(seed),...result.data};
     todoDrafts=result.drafts;
     render();
@@ -252,6 +254,7 @@ async function saveTodos(draft,levels){
     await saves;
     const items=draft.titles.map((title,i)=>({title,level:levels[i]}));
     const result=await window.dayflowPrivate.request({action:'addTodos',items,rev:draft.rev});
+    revision=result.revision;
     state={...structuredClone(seed),...result.data};
     todoDrafts=todoDrafts.filter(d=>d.rev!==draft.rev);
     modal.close();

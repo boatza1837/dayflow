@@ -1,3 +1,4 @@
+import { readAccount } from '../lib/sessions.js';
 import { pinHash } from "../lib/store.js";
 import { randomInt } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
@@ -17,9 +18,8 @@ export async function web(req, sql) {
   const owner = cookies.df_space;
   if (!/^[a-f0-9-]{36}$/.test(owner) || !cookies.df_session)
     return json({ signedIn: false }, 401);
-  const [a] =
-    await sql`SELECT data FROM dayflow_private WHERE id=${owner} AND confirmed AND session_hash=${digest(cookies.df_session)} AND session_until>now()`;
-  if (!a) return json({ signedIn: false }, 401);
+  const a = await readAccount(sql, owner, digest(cookies.df_session));
+  if (!a?.authenticated) return json({ signedIn: false }, 401);
   await setup(sql);
   const [link] = await sql`SELECT uid FROM df_links WHERE owner=${owner}`;
   if (req.method === "GET") {

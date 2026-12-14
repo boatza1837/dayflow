@@ -1,3 +1,4 @@
+import { ensureSessions, readAccount } from '../lib/sessions.js';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import { authenticator } from 'otplib';
@@ -27,9 +28,9 @@ export async function privateApi(request, sql) {
   const id = uuid.test(cookies.df_space || '') ? cookies.df_space : null;
   const token = /^[\da-f]{64}$/i.test(cookies.df_session || '') ? hash(cookies.df_session) : '';
   try {
-    const [account] = id ? await sql`SELECT confirmed, session_hash, session_until, data FROM dayflow_private WHERE id=${id}` : [];
-    const signedIn = Boolean(account?.session_hash && token === account.session_hash && new Date(account.session_until) > new Date());
-    if (request.method === 'GET') return respond({ enrolled: Boolean(account?.confirmed), signedIn, ...(signedIn ? { data:account.data } : {}) });
+    const account = await readAccount(sql,id,token);
+    const signedIn = Boolean(account?.authenticated);
+    if (request.method === 'GET') return respond({ enrolled: Boolean(account?.confirmed), signedIn, ...(signedIn ? { data:account.data,revision:account.revision } : {}) });
     if (request.method !== 'POST' || request.headers.get('origin') !== new URL(request.url).origin ||
         !request.headers.get('content-type')?.startsWith('application/json')) return respond({ error: 'คำขอไม่ถูกต้อง' }, 403);
     const raw = await request.text();
@@ -68,9 +69,17 @@ export async function privateApi(request, sql) {
       if (delta === null) return respond({ error: 'รหัสไม่ถูกต้องหรือหมดอายุ' }, 401);
       const step = Math.floor(epoch / 30000) + delta;
       const session = randomBytes(32).toString('hex');
-      const rows = await sql`UPDATE dayflow_private SET confirmed=true, attempts=0,
-        last_step=${step}, session_hash=${hash(session)}, session_until=now() + ${SESSION_SECONDS}::integer * interval '1 second'
-        WHERE id=${space} AND secret=${attempt.secret} AND last_step<${lookup ? pairStep-1 : step} RETURNING id`;
+      await ensureSessions(sql);
+      const rows = await sql`WITH verified AS (
+        UPDATE dayflow_private SET confirmed=true, attempts=0,last_step=${step}
+        WHERE id=${space} AND secret=${attempt.secret} AND last_step<${lookup ? pairStep-1 : step} RETURNING id
+      ), cleanup AS (
+        DELETE FROM dayflow_sessions WHERE expires_at<=now()
+          OR (owner=${id} AND token_hash=${token} AND EXISTS(SELECT 1 FROM verified))
+      )
+      INSERT INTO dayflow_sessions(owner,token_hash,expires_at)
+      SELECT id,${hash(session)},now()+${SESSION_SECONDS}::integer * interval '1 second'
+      FROM verified RETURNING owner`;
       if (!rows.length) return respond({error:'รหัสถูกใช้แล้ว กรุณารอรหัสถัดไป'},401);
       return respond({ ok: true }, 200, [cookie('df_space',space,31536000),cookie('df_session',session,SESSION_SECONDS),cookie('df_pending','',0)]);
     }
@@ -80,7 +89,7 @@ export async function privateApi(request, sql) {
       const drafts=tables.ready ? await sql`SELECT d.rev,d.titles,d.levels FROM df_todo_drafts d
         JOIN df_links l ON l.owner=d.owner WHERE d.owner=${id} AND d.expires>now()
         AND d.actor=encode(sha256(convert_to(l.uid,'UTF8')),'hex') ORDER BY d.expires DESC LIMIT 10` : [];
-      return respond({drafts,data:account.data});
+      return respond({drafts,data:account.data,revision:account.revision});
     }
     if (body?.action === 'addTodos') {
       const {items,rev}=body;
@@ -107,29 +116,35 @@ export async function privateApi(request, sql) {
           WHERE d.owner=${id} AND d.rev=${rev} AND d.expires>now()
           AND d.actor=encode(sha256(convert_to(l.uid,'UTF8')),'hex') FOR UPDATE OF d
         ), saved AS (
-          UPDATE dayflow_private SET data=${next}::jsonb WHERE id=${id} AND session_hash=${token} AND session_until>now()
+          UPDATE dayflow_private SET data=${next}::jsonb WHERE id=${id} AND EXISTS(SELECT 1 FROM dayflow_sessions WHERE owner=${id} AND token_hash=${token} AND expires_at>now())
           AND data IS NOT DISTINCT FROM ${before}::jsonb AND EXISTS(SELECT 1 FROM active) RETURNING id
         ) DELETE FROM df_todo_drafts WHERE rev=${rev} AND owner IN (SELECT id FROM saved) RETURNING rev`;
       } else {
-        result=await sql`UPDATE dayflow_private SET data=${next}::jsonb WHERE id=${id} AND session_hash=${token}
-          AND session_until>now() AND data IS NOT DISTINCT FROM ${before}::jsonb RETURNING id`;
+        result=await sql`UPDATE dayflow_private SET data=${next}::jsonb WHERE id=${id} AND EXISTS(SELECT 1 FROM dayflow_sessions WHERE owner=${id} AND token_hash=${token} AND expires_at>now()) AND data IS NOT DISTINCT FROM ${before}::jsonb RETURNING id`;
       }
-      return result.length ? respond({data:JSON.parse(next),count:fresh.length}) : respond({error:'รายการเปลี่ยนแล้ว กดรีเฟรชในแท็บ To-do แล้วลองใหม่'},409);
+      if(result.length){
+        const latest=await readAccount(sql,id,token);
+        if(latest?.authenticated) return respond({data:latest.data,revision:latest.revision,count:fresh.length});
+      }
+      return respond({error:'รายการเปลี่ยนแล้ว กดรีเฟรชในแท็บ To-do แล้วลองใหม่'},409);
     }
     if (body?.action === 'lock') {
-      await sql`UPDATE dayflow_private SET session_hash=NULL,session_until=NULL WHERE id=${id} AND session_hash=${token}`;
+      await sql`DELETE FROM dayflow_sessions WHERE owner=${id} AND token_hash=${token}`;
       return respond({ok:true},200,[cookie('df_session','',0)]);
     }
     if (body?.action === 'save' && body.data && ['tasks','events','notes'].every(key=>Array.isArray(body.data[key]))) {
+      if(body.revision!==undefined && body.revision!==account.revision)
+        return respond({error:'มีการแก้ไขจากเครื่องอื่น กรุณารีเฟรชก่อนบันทึกอีกครั้ง'},409);
       // A web tab opened before the latest LINE message must not erase new tasks.
       const ids = new Set(body.data.tasks.map(t=>t.id));
       const missing = (account.data?.tasks || []).filter(t=>t.lineTodo && !ids.has(t.id) && t.id!==body.deletedTask);
       body.data.tasks.unshift(...missing);
       const rows = await sql`UPDATE dayflow_private SET data=${JSON.stringify(body.data)}::jsonb
-        WHERE id=${id} AND session_hash=${token} AND session_until>now()
-        AND data IS NOT DISTINCT FROM ${account.data===null?null:JSON.stringify(account.data)}::jsonb RETURNING id`;
+        WHERE id=${id} AND EXISTS(SELECT 1 FROM dayflow_sessions WHERE owner=${id} AND token_hash=${token} AND expires_at>now())
+        AND data IS NOT DISTINCT FROM ${account.data===null?null:JSON.stringify(account.data)}::jsonb
+        RETURNING md5(id::text || coalesce(data::text,'')) AS revision`;
       if (rows.length) waitUntil(scheduleCalendar(id).catch(()=>console.error('Private calendar queue failed')));
-      return rows.length ? respond({ ok:true }) : respond({error:'ข้อมูลเปลี่ยนแล้ว กรุณารีเฟรชและลองอีกครั้ง'},409);
+      return rows.length ? respond({ ok:true,revision:rows[0].revision }) : respond({error:'ข้อมูลเปลี่ยนแล้ว กรุณารีเฟรชและลองอีกครั้ง'},409);
     }
     return respond({ error: 'คำขอไม่ถูกต้อง' }, 400);
   } catch { return respond({ error: 'เปิดพื้นที่ส่วนตัวไม่สำเร็จ กรุณาลองใหม่' }, 503); }

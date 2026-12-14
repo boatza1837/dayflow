@@ -27,7 +27,7 @@ function showForm(mode, setup) {
       <p role="alert"></p>
       <button class="btn btn-primary" type="submit">ยืนยันรหัส</button>
     </form>
-    <p class="small-label">จำการเข้าสู่ระบบ 180 วันบนเบราว์เซอร์นี้ หากใช้เครื่องร่วมกับคนอื่นให้ล็อกตารางหลังใช้งาน</p>
+    <p class="small-label">ใช้พร้อมกันได้หลายเครื่อง จำการเข้าสู่ระบบ 180 วันต่อเบราว์เซอร์ หากใช้เครื่องร่วมกับคนอื่นให้กดล็อกเฉพาะเครื่องนี้เมื่อใช้เสร็จ</p>
     <p id="line-tip">เชื่อม LINE ไว้แล้ว? พิมพ์ “เข้าสู่ระบบ” ในแชตส่วนตัวกับ <a href="https://line.me/R/ti/p/%40508vqfqz">Dayflow</a> แล้วเปิดลิงก์เพื่อกรอกรหัสครั้งเดียว</p>
     <p><button type="button" class="btn btn-light" id="switch"></button></p>
     <p><button type="button" class="btn btn-light" id="create-account">สร้างบัญชีใหม่ด้วย QR</button></p>
@@ -108,7 +108,7 @@ async function start() {
   try {
     account = await privateRequest();
     if (hint || !account.signedIn) return showForm(hint ? 'link' : account.enrolled ? 'known' : 'discover');
-    window.dayflowPrivate = { data:account.data, request:privateRequest };
+    window.dayflowPrivate = { data:account.data, revision:account.revision, request:privateRequest };
     const script = document.createElement('script');
     script.src = '/app.js';
     script.onload = () => { workspace.hidden=false; gate.hidden=true; };
