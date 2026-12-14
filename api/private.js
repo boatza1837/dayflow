@@ -80,10 +80,15 @@ export async function privateApi(request, sql) {
       return respond({ok:true},200,[cookie('df_session','',0)]);
     }
     if (body?.action === 'save' && body.data && ['tasks','events','notes'].every(key=>Array.isArray(body.data[key]))) {
+      // A web tab opened before the latest LINE message must not erase new tasks.
+      const ids = new Set(body.data.tasks.map(t=>t.id));
+      const missing = (account.data?.tasks || []).filter(t=>t.lineTodo && !ids.has(t.id) && t.id!==body.deletedTask);
+      body.data.tasks.unshift(...missing);
       const rows = await sql`UPDATE dayflow_private SET data=${JSON.stringify(body.data)}::jsonb
-        WHERE id=${id} AND session_hash=${token} AND session_until>now() RETURNING id`;
+        WHERE id=${id} AND session_hash=${token} AND session_until>now()
+        AND data IS NOT DISTINCT FROM ${account.data===null?null:JSON.stringify(account.data)}::jsonb RETURNING id`;
       if (rows.length) waitUntil(scheduleCalendar(id).catch(()=>console.error('Private calendar queue failed')));
-      return rows.length ? respond({ ok:true }) : respond({error:'กรุณายืนยันรหัสอีกครั้ง'},401);
+      return rows.length ? respond({ ok:true }) : respond({error:'ข้อมูลเปลี่ยนแล้ว กรุณารีเฟรชและลองอีกครั้ง'},409);
     }
     return respond({ error: 'คำขอไม่ถูกต้อง' }, 400);
   } catch { return respond({ error: 'เปิดพื้นที่ส่วนตัวไม่สำเร็จ กรุณาลองใหม่' }, 503); }

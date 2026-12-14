@@ -1,3 +1,4 @@
+import { todoMessage } from '../lib/todos.js';
 import { publicMessage, normalizeDate } from '../lib/public-message.js';
 import { loginHint } from '../lib/signin.js';
 import { neon } from "@neondatabase/serverless";
@@ -15,6 +16,7 @@ const help = () =>
       "ทุกวัน 2 ทุ่ม เตือนอ่านหนังสือ",
       "ทุกวันที่ 25 เวลา 09:00 จ่ายค่าหอ",
       "พรุ่งนี้มีอะไรบ้าง",
+      "เพิ่มส่วนตัว Todo อ่านอังกฤษ อ่าน Python",
       "เตือนพรุ่งนี้ 10:00 สอบ LAB ลงตารางสาธารณะ",
     ],
     [openWeb],
@@ -62,6 +64,10 @@ export async function respond(sql, e, queue, sync = scheduleCalendar) {
       : [notice("รหัสหมดอายุหรือไม่ถูกต้อง ขอใหม่บนเว็บได้เลย")];
   }
   const owner = link?.owner;
+  if (!group && !e.postback) {
+    const todo = await todoMessage(sql,owner,uid,text);
+    if (todo) return [todo];
+  }
   if (!group && text === "เข้าสู่ระบบ") {
     if (!owner) return [notice("เชื่อม LINE ใน Dayflow ก่อน หรือเปิดหน้าตารางส่วนตัวแล้วใช้ Authenticator")];
     const uri = "https://dayflow-blue.vercel.app/personal#login=" + loginHint(owner);
