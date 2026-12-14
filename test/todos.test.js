@@ -16,7 +16,7 @@ test('Thai mixed-language todo list and order',()=>{
   assert.deepEqual(splitTodos('เพิ่ม Todo 1. A 2. B 3. C'),['A','B','C']);
   assert.equal(splitTodos('เตือนอ่านหนังสือพรุ่งนี้ 10:00'),null);
 });
-test('private linked auto-add, duplicate suppression and stale web save',async t=>{
+test('private priority prompts, duplicate suppression and stale web save',async t=>{
   const db=new PGlite();
   t.after(()=>db.close());
   await db.exec(await readFile('schema.sql','utf8'));
@@ -32,7 +32,25 @@ test('private linked auto-add, duplicate suppression and stale web save',async t
   await send(command,{type:'group',groupId:'g',userId:'alice'});
   await send('เพิ่ม todo ส่งงาน ลงส่วนรวม');
   assert.equal(await read(),null);
-  assert.match((await send())[0].altText,/เพิ่มแล้ว 4/);
+  const tap=async(card,label,userId='alice')=>{
+    const action=card.contents.footer.contents.find(x=>x.action.label===label).action;
+    return (await respond(sql,{type:'postback',postback:{data:action.data},source:{type:'user',userId}}))[0];
+  };
+  const prompt=(await send())[0];
+  assert.match(prompt.altText,/แยกความสำคัญไหม/);
+  await tap(prompt,'ไม่แยก · บันทึกเลย','bob');
+  const first=await tap(prompt,'แยกทีละงาน');
+  assert.match(first.altText,/งานที่ 1 จาก 4.*อ่านฟิสิกส์/);
+  assert.match((await tap(prompt,'ไม่แยก · บันทึกเลย')).altText,/หมดอายุ/);
+  const second=await tap(first,'ต่ำสุด');
+  assert.match(second.altText,/งานที่ 2 จาก 4.*อ่านอิง/);
+  assert.match((await tap(first,'สูง')).altText,/หมดอายุ/);
+  const third=await tap(second,'สูงสุด');
+  const fourth=await tap(third,'สูง');
+  assert.equal(await read(),null);
+  assert.match((await tap(fourth,'ปานกลาง')).altText,/เพิ่มแล้ว 4/);
+  assert.match((await tap(fourth,'สูงสุด')).altText,/หมดอายุ/);
+  assert.deepEqual((await read()).tasks.map(t=>t.title),['อ่านอิง','อ่านและทำ OOP','อ่าน Python','อ่านฟิสิกส์']);
   await send();
   const saved=await read();
   assert.deepEqual(saved.tasks.map(t=>t.level),[0,1,2,3]);
@@ -45,7 +63,13 @@ test('private linked auto-add, duplicate suppression and stale web save',async t
   assert.equal((await read()).tasks.length,4);
   await save(saved.tasks[1].id);
   assert.equal((await read()).tasks.length,3);
-  await send('ToDo A, B');
+  const cancelled=await tap((await send('Todo A, B'))[0],'แยกทีละงาน');
+  await tap(await tap(cancelled,'สูง'),'ยกเลิกลิสต์นี้');
+  assert.equal((await read()).tasks.length,3);
+  const low=(await send('ToDo A, B'))[0];
+  assert.match((await tap(low,'ไม่แยก · บันทึกเลย')).altText,/เพิ่มแล้ว 2/);
+  assert.deepEqual((await read()).tasks.slice(0,2).map(t=>t.level),[3,3]);
+  assert.match((await tap(low,'ไม่แยก · บันทึกเลย')).altText,/หมดอายุ/);
   assert.equal((await read()).notes[0].title,'note');
   assert.equal((await read()).tasks.length,5);
   assert.equal((await sql`SELECT * FROM dayflow_items`).length,0);

@@ -64,8 +64,9 @@ export async function respond(sql, e, queue, sync = scheduleCalendar) {
       : [notice("รหัสหมดอายุหรือไม่ถูกต้อง ขอใหม่บนเว็บได้เลย")];
   }
   const owner = link?.owner;
-  if (!group && !e.postback) {
-    const todo = await todoMessage(sql,owner,uid,text);
+  if (e.postback?.data?.startsWith("todo:") && group) return [];
+  if (!group && (!e.postback || e.postback.data.startsWith("todo:"))) {
+    const todo = await todoMessage(sql,owner,uid,text,e.postback?.data);
     if (todo) return [todo];
   }
   if (!group && text === "เข้าสู่ระบบ") {
