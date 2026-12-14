@@ -72,5 +72,22 @@ test('private priority prompts, duplicate suppression and stale web save',async 
   assert.match((await tap(low,'ไม่แยก · บันทึกเลย')).altText,/หมดอายุ/);
   assert.equal((await read()).notes[0].title,'note');
   assert.equal((await read()).tasks.length,5);
+  const web=async body=>{
+    const response=await privateApi(new Request('https://dayflow.test/api/private',{method:'POST',
+      headers:{origin:'https://dayflow.test','content-type':'application/json',cookie:'df_space='+id+'; df_session='+session},
+      body:JSON.stringify(body)}),sql);
+    return response.json();
+  };
+  const partial=await tap((await send('Todo C, D'))[0],'แยกทีละงาน');
+  const last=await tap(partial,'สูง');
+  const {drafts}=await web({action:'todoState'});
+  assert.deepEqual(drafts[0].levels,[1]);
+  const batch={action:'addTodos',rev:drafts[0].rev,items:[{title:'C',level:1},{title:'D',level:2}]};
+  assert.equal((await web(batch)).count,2);
+  assert.match((await tap(last,'สูง')).altText,/หมดอายุ/);
+  assert.equal((await web({action:'todoState'})).drafts.length,0);
+  assert.equal((await web({...batch,rev:null})).count,0);
+  assert.equal((await web({action:'addTodos',items:[{title:'E',level:3}]})).count,1);
+  assert.equal((await read()).tasks.length,8);
   assert.equal((await sql`SELECT * FROM dayflow_items`).length,0);
 });

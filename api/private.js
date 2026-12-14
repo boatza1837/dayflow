@@ -75,6 +75,47 @@ export async function privateApi(request, sql) {
       return respond({ ok: true }, 200, [cookie('df_space',space,31536000),cookie('df_session',session,SESSION_SECONDS),cookie('df_pending','',0)]);
     }
     if (!signedIn) return respond({ error: 'กรุณายืนยันรหัสอีกครั้ง' }, 401);
+    if (body?.action === 'todoState') {
+      const [tables]=await sql`SELECT to_regclass('df_todo_drafts') IS NOT NULL AS ready`;
+      const drafts=tables.ready ? await sql`SELECT d.rev,d.titles,d.levels FROM df_todo_drafts d
+        JOIN df_links l ON l.owner=d.owner WHERE d.owner=${id} AND d.expires>now()
+        AND d.actor=encode(sha256(convert_to(l.uid,'UTF8')),'hex') ORDER BY d.expires DESC LIMIT 10` : [];
+      return respond({drafts,data:account.data});
+    }
+    if (body?.action === 'addTodos') {
+      const {items,rev}=body;
+      if (!Array.isArray(items)||!items.length||items.length>12||items.some(t=>typeof t?.title!=='string'||!t.title.trim()||t.title.length>140||![0,1,2,3].includes(t.level)))
+        return respond({error:'ตรวจชื่องานและระดับความสำคัญอีกครั้ง'},400);
+      const data=account.data||{tasks:[],events:[],notes:[]};
+      const key=t=>t.title.toLowerCase().replace(/\s+/g,'');
+      const known=new Set(data.tasks.filter(t=>t.lineTodo&&t.status!=='submitted').map(key));
+      const fresh=[];
+      for (const item of items) {
+        if(known.has(key(item))) continue;
+        known.add(key(item));
+        fresh.push({id:randomUUID(),title:item.title.trim(),level:item.level,source:'manual',lineTodo:true,
+          course:'To-do',due:'',duration:'',description:'',status:'todo',fromWeb:!rev});
+      }
+      const next=JSON.stringify({...data,tasks:[...fresh,...data.tasks]});
+      if(Buffer.byteLength(next)>235000) return respond({error:'พื้นที่ใกล้เต็ม กรุณาจัดการงานเก่าก่อน'},413);
+      const before=account.data===null?null:JSON.stringify(account.data);
+      let result;
+      if(rev){
+        if(!uuid.test(rev)) return respond({error:'ไม่พบรายการนี้'},400);
+        result=await sql`WITH active AS (
+          SELECT d.rev FROM df_todo_drafts d JOIN df_links l ON l.owner=d.owner
+          WHERE d.owner=${id} AND d.rev=${rev} AND d.expires>now()
+          AND d.actor=encode(sha256(convert_to(l.uid,'UTF8')),'hex') FOR UPDATE OF d
+        ), saved AS (
+          UPDATE dayflow_private SET data=${next}::jsonb WHERE id=${id} AND session_hash=${token} AND session_until>now()
+          AND data IS NOT DISTINCT FROM ${before}::jsonb AND EXISTS(SELECT 1 FROM active) RETURNING id
+        ) DELETE FROM df_todo_drafts WHERE rev=${rev} AND owner IN (SELECT id FROM saved) RETURNING rev`;
+      } else {
+        result=await sql`UPDATE dayflow_private SET data=${next}::jsonb WHERE id=${id} AND session_hash=${token}
+          AND session_until>now() AND data IS NOT DISTINCT FROM ${before}::jsonb RETURNING id`;
+      }
+      return result.length ? respond({data:JSON.parse(next),count:fresh.length}) : respond({error:'รายการเปลี่ยนแล้ว กดรีเฟรชในแท็บ To-do แล้วลองใหม่'},409);
+    }
     if (body?.action === 'lock') {
       await sql`UPDATE dayflow_private SET session_hash=NULL,session_until=NULL WHERE id=${id} AND session_hash=${token}`;
       return respond({ok:true},200,[cookie('df_session','',0)]);
